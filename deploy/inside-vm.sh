@@ -79,11 +79,13 @@
 #   desmo_db_test + WAL archiving via ALTER SYSTEM (6); git --system
 #   safe.directory main + scratch (7); DB migrations (9).
 #
-# Usage: inside-vm.sh {provision|seed-commit|bootstrap|set-domain <https origin>}
-#   provision     as ROOT — the one the driver execs (all phases)
-#   seed-commit   as desmo — self-dispatched by phase 8
-#   bootstrap     as desmo — self-dispatched by phase 9
-#   set-domain    as ROOT — after provisioning, by hand
+# Usage: inside-vm.sh {provision|seed-commit|bootstrap|playwright-prereqs|playwright-verify|set-domain <https origin>}
+#   provision          as ROOT — the one the driver execs (all phases)
+#   seed-commit        as desmo — self-dispatched by phase 8
+#   bootstrap          as desmo — self-dispatched by phase 9
+#   playwright-prereqs  as ROOT — phase 10's, or by hand to redo it
+#   playwright-verify  as desmo — self-dispatched by phase 10
+#   set-domain         as ROOT — after provisioning, by hand
 
 set -Eeuo pipefail
 
@@ -114,8 +116,8 @@ _banner() { echo "[$(date +%T)] $*"; }
 # A failed step must fail the WHOLE provision loudly: set -e aborts, and
 # this trap names the line (-E errtrace: fires inside functions and
 # subshells too). Handled failures — if/||/until conditions, `|| true`
-# contracts — correctly do NOT fire it. set-domain drops it (below): it
-# is no provision, and its own last line names the cause.
+# contracts — correctly do NOT fire it. The by-hand entries drop it
+# (below): they are no provision, and their own last line names the cause.
 trap 'st=$?; echo "[$(date +%T)] PROVISION FAILED (line $LINENO, exit $st)" >&2' ERR
 
 provision() {
@@ -609,16 +611,9 @@ SQL
   _banner "==> [9/11] bootstrap (uv sync, npm build, migrate, collectstatic)"
   sudo -u desmo -H bash "$0" bootstrap
 
-  # ── Phase 10/11: playwright (encapsulated) + /tmp hygiene ──────────────
-  _banner "==> [10/11] playwright browsers + deps (deploy/install-playwright.sh)"
-  # One script owns it all: the platform table (refuses unknown OSes HARD),
-  # override keys, browsers into the shared cache, chromium system deps,
-  # and a launch verification — a missing lib fails provision right here.
-  # The browsers land in a shared directory outside /srv/desmo (root's
-  # tree), and playwright only mkdirs it as desmo: create it here, as root.
-  local browsers="$(_envval PLAYWRIGHT_BROWSERS_PATH "$creds_env")"
-  [ -z "$browsers" ] || install -d -o desmo -g desmo -m 775 "$browsers"
-  bash "$seed_deploy/install-playwright.sh"
+  # ── Phase 10/11: playwright's prerequisites + /tmp hygiene ──────────────
+  _banner "==> [10/11] playwright: chromium headless shell, system deps, launch check"
+  install_playwright_prereqs
 
   # /tmp leftovers — the payload + the phase-0 probe:
   # - desmo-seed.tgz   the repo snapshot tarball
@@ -639,7 +634,7 @@ SQL
   esac
 }
 
-# ── desmo subcommands (self-dispatched by phases 8/9) ─────────────────────
+# ── phases 8-10; their desmo steps are self-dispatched through "$0" ──────
 
 # The first commit marking the provisioned baseline: main/ is its OWN repo
 # (the seed ships no .git; /srv/desmo is not one — scratch/ is external).
@@ -672,6 +667,68 @@ bootstrap() {
   (cd frontend && npm install --no-audit --no-fund && npm run build)
   uv run python manage.py migrate --noinput
   uv run python manage.py collectstatic --noinput --clear
+}
+
+# Phase 10, also by hand: sudo bash deploy/inside-vm.sh playwright-prereqs
+install_playwright_prereqs() { # root
+  if [ "$(id -u)" != 0 ]; then
+    echo "REFUSING: playwright-prereqs runs as root (use sudo)." >&2
+    exit 1
+  fi
+  # The platform table. An OS not listed here refuses; it never falls back silently.
+  . /etc/os-release
+  local override=""
+  case "$ID ${VERSION_ID:-}" in
+    "debian 13") override="ubuntu24.04-x64" ;;  # unknown to playwright: the verified fallback
+    *)
+      echo "REFUSING: $ID ${VERSION_ID:-} is not in this script's playwright platform table (install_playwright_prereqs()) — extend the table after verifying playwright's fallback for it, then rebuild the VM." >&2
+      exit 1
+      ;;
+  esac
+
+  # Both keys must persist: runtime launches validate too. Grep-guarded, so a re-run adds no duplicate.
+  _banner "==> platform override: $override (keys appended to the credentials env)"
+  grep -q '^PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=' "$creds_env" \
+    || printf 'PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="%s"\n' "$override" >> "$creds_env"
+  grep -q '^PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=' "$creds_env" \
+    || printf 'PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS="1"\n' >> "$creds_env"
+
+  # The shared cache, outside /srv/desmo. Without its path, root and desmo would use two caches.
+  local browsers="$(_envval PLAYWRIGHT_BROWSERS_PATH "$creds_env")"
+  if [ -z "$browsers" ]; then
+    echo "REFUSING: PLAYWRIGHT_BROWSERS_PATH is not in $creds_env." >&2
+    exit 1
+  fi
+  install -d -o desmo -g desmo -m 775 "$browsers"
+
+  # One command for both: the libraries, then the shell. The credentials env is scoped to the subshell.
+  _banner "==> playwright: chromium headless shell + system deps (mapped $override)"
+  (
+    trap - ERR  # the parent's banner is enough
+    set -a; . "$creds_env"; set +a
+    uv run --no-sync --directory "$maindir" python -m playwright install --with-deps --only-shell chromium
+  )
+  chown -R desmo:desmo "$browsers"  # root downloaded; desmo must be able to install here later
+
+  # The real assertion: the shell must launch as desmo, who runs the tests.
+  sudo -u desmo -H bash "$0" playwright-verify
+}
+
+playwright_verify() { # desmo — the headless shell must launch
+  set -a; . "$creds_env"; set +a
+  cd "$maindir"
+  if ! uv run --no-sync python - <<'PY'
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    browser.close()
+print("headless chromium launch OK")
+PY
+  then
+    echo "REFUSING: headless chromium failed to launch after install — missing system deps or a bad platform-table entry (traceback above)." >&2
+    exit 1
+  fi
 }
 
 # Change the site's origin after provisioning (root): the env file, the
@@ -751,6 +808,12 @@ case "${1:-}" in
   provision) provision ;;        # root — the one the driver execs
   seed-commit) seed_commit ;;    # desmo — phase 8
   bootstrap) bootstrap ;;        # desmo — phase 9
+  playwright-prereqs)
+    # By hand: no banner, the failing command's own last line is the cause.
+    trap - ERR
+    install_playwright_prereqs
+    ;;  # root — phase 10's, or by hand
+  playwright-verify) playwright_verify ;;  # desmo — phase 10
   set-domain)
     # No PROVISION FAILED banner: the failing command's own last line is
     # the cause.
@@ -758,7 +821,7 @@ case "${1:-}" in
     set_domain "${2:-}"
     ;;  # root — after provisioning, by hand
   *)
-    echo "usage: inside-vm.sh {provision|seed-commit|bootstrap|set-domain <https origin>}" >&2
+    echo "usage: inside-vm.sh {provision|seed-commit|bootstrap|playwright-prereqs|playwright-verify|set-domain <https origin>}" >&2
     exit 1
     ;;
 esac

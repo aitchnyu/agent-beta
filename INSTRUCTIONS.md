@@ -67,11 +67,10 @@ function lives depends on its role:
   with those flags. Owns the repo identity (`repo_url`).
 - `ops/checkframework2.py` — the testing battery only (checkframework2's
   in-container gate; run in-container as `uv run --no-sync python -m ops.checkframework2`).
-- `deploy/inside-vm.sh` and `deploy/install-playwright.sh` — whole-script
-  exceptions: inside-vm.sh is the provisioner, exec'd once by whichever
-  entry ships its payload (the MAINTAIN-CONSISTENCY vm-payload notes own
-  the entry contract); and install-playwright.sh is the encapsulated
-  install it dispatches to.
+- `deploy/inside-vm.sh` — the whole-script exception: the provisioner,
+  exec'd once by whichever entry ships its payload (the MAINTAIN-CONSISTENCY
+  vm-payload notes own the entry contract). Its `playwright` entry owns the
+  headless shell's prerequisites.
 
 **Wrong** — inline `bash -c` string blob (nested `python -c` grows a `\"`
 per level, no editor support):
@@ -114,9 +113,9 @@ wrapper, not at the call site):
 **Right** — a whole guest-side job (decisions included) lives in one
 script; the host call site is a one-liner with zero host-side probing:
 ```bash
-# deploy/install-playwright.sh owns the platform table (refuses unknown
-# OSes), the override keys, browsers, system deps, and a launch check:
-incus exec desmo -- sudo bash /srv/desmo/main/deploy/install-playwright.sh
+# inside-vm.sh playwright-prereqs: platform table, override keys, headless shell,
+# system libs, a launch check:
+incus exec desmo -- sudo bash /srv/desmo/main/deploy/inside-vm.sh playwright-prereqs
 ```
 
 **Wrong** — unreadable: three operators deep (`-n`, `||`, a grouped

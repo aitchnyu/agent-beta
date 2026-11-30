@@ -1,8 +1,6 @@
-Remove prefill?
-
 rename deploy/template.env to template.env.txt
-inline the playwright install thing?
 
+ribbeans.com
 Ribbeans branding and domain and hosting. Agents can search stuff.
 Desec dns docs
 org/reponame with main thing, landing page
