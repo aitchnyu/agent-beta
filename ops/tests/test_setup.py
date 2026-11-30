@@ -1,23 +1,21 @@
-"""Tests for ops/setup.py and ops/setup_app.py — the desmosetup command.
+"""Tests for ops/setup.py — the desmosetup command.
 
-No Textual pilots (operator decision 2026-11-20). The terminal steps run
-with every command scripted; the screen's pure helpers — the origin
-rules, validation, the domain step — are read directly.
+No terminal: tests script the steps and pi's registry, then read what
+run_first() prints.
 
 Class inventory:
 
 - GoogleStepTests, Google left empty is not set; a pair is stored
-- PiStepTests, the key or the sign-in, the model list, the opt-out
-- RunStepsTests, the steps run in order and make one Outcome
-- ReportTests, three parts under bold headings, coloured or plain
-- MainTests, one way through: Next, the steps, the report; a crash
+- RunStepsTests, the steps run in order and make one StepsOutcome
+- PlanPiTests, pi's registry decides which command the report names
+- ReportTests, three sections under bold headings, coloured or plain
+- PiTestTests, a key into pi's file or a sign-in's login, then the prompt's
+  exit code; a note, never a crash
+- MainTests, one way through: steps, pi's test, report; a crash
   propagates
-- DropStaleInputTests, keystrokes buffered before the screen are
-  dropped
-- ValidateTests, every refusal as (field, message), in screen order
-- TypedOriginTests, the https origin a typed domain means
-- CurrentDomainTests, the origin read off the credentials env
-- ApplyDomainTests, the provisioner's set-domain step through sudo
+- ArgsTests, the installer's eight flags, each checked for shape
+- CommandTests, the command refuses an unknown argument and hands the
+  flags on
 """
 
 from __future__ import annotations
@@ -25,63 +23,83 @@ from __future__ import annotations
 import contextlib
 import io
 import signal
-import tempfile
-import termios
 import unittest
 from dataclasses import replace
-from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from ops import googleoauth, piauth, setup, setup_app, superuserloginlink
+from ops import googleoauth, piauth, setup, superuserloginlink
 from ops.superuserloginlink import EMAIL_HINT, NAME_HINT
 
 if TYPE_CHECKING:
+    import argparse
     from collections.abc import Callable
 
-ZAI = piauth.Provider(id="zai", api_key=True)
-CODEX = piauth.Provider(id="openai-codex", oauth=True)
+ZAI = piauth.Provider(id="zai", uses_api_key=True)
+CODEX = piauth.Provider(id="openai-codex", uses_oauth=True)
+CATALOG = [ZAI, CODEX]
 JANE = superuserloginlink.Superuser(first="Jane", last="Doe", email="jane@example.com")
 LINK = "https://desmo.example/login-with-secret/abc/"
 CALLBACK = "https://desmo.example/accounts/google/login/callback/"
 CLIENT_ID = "1234567890-abc123.apps.googleusercontent.com"
 SECRET = "GOCSPX-" + "x" * 30
-API_KEY = "sk-pilot"
-LOGIN = "pi auth login zai --api-key"
-ENABLED = setup.PiOutcome(provider="zai", login=LOGIN)
-VALUES = setup_app.Values(
+SIGN_IN = "pi auth login zai --api-key"
+CHECK = "pi --print 'Reply with just: ok' --no-session"
+FLAGS = {
+    "--base-url": "https://desmo.example",
+    "--first-name": "Jane",
+    "--last-name": "Doe",
+    "--email": "jane@example.com",
+    "--pi-provider": "zai",
+}
+ARGS = setup.InstallArgs(
     homepage="https://desmo.example",
-    set_domain=False,
+    first="Jane",
+    last="Doe",
+    email="jane@example.com",
+    pi_provider="zai",
+)
+WITH_GOOGLE = replace(ARGS, google_key=CLIENT_ID, google_secret=SECRET)
+VALUES = setup.StepValues(
+    homepage="https://desmo.example",
     first="Jane",
     last="Doe",
     email="jane@example.com",
     google_key="",
     google_secret="",
-    provider=ZAI,
-    api_key=API_KEY,
 )
-WITH_GOOGLE = replace(VALUES, google_key=CLIENT_ID, google_secret=SECRET)
-VALID = setup_app.Answers(
-    domain="https://localhost:8443",
-    first="Jane",
-    last="Doe",
-    email="jane@example.com",
-    google_key="",
-    google_secret="",
-    provider="zai",
-    api_key=API_KEY,
-)
+PLANNED = setup.PiPlan(provider_id="zai", provider=ZAI, known=["zai", "openai-codex"])
+SET = googleoauth.GoogleStatus(configured=True, redirect_uri=CALLBACK)
+UNSET = googleoauth.GoogleStatus(configured=False)
+GOOD = setup.PiAuthOutput(passed=True)
+BAD = setup.PiAuthOutput()
+LOST = setup.PiAuthOutput(note="the test prompt did not finish: no pi")
 
 
-def outcome(google: googleoauth.GoogleStatus, pi: setup.PiOutcome) -> setup.Outcome:
-    """Return an Outcome for Jane with the given Google and pi parts."""
-    return setup.Outcome(
-        superuser=JANE,
-        link=LINK,
-        homepage="https://desmo.example",
-        google=google,
-        pi=pi,
+def argv(**changes: str) -> list[str]:
+    """Return the flags as a command line, with some values changed."""
+    return [item for flag, value in {**FLAGS, **changes}.items() for item in (flag, value)]
+
+
+def outcome(google: googleoauth.GoogleStatus) -> setup.StepsOutcome:
+    """Return a StepsOutcome for Jane with the given Google part."""
+    return setup.StepsOutcome(
+        superuser=JANE, link=LINK, homepage="https://desmo.example", google=google
     )
+
+
+def report(
+    google: googleoauth.GoogleStatus,
+    plan: setup.PiPlan = PLANNED,
+    auth: setup.PiAuthOutput = GOOD,
+    *,
+    color: bool = False,
+) -> str:
+    """Return what print_report() prints for these pieces, without its last newline."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        setup.print_report(outcome(google), plan, auth, color=color)
+    return out.getvalue().removesuffix("\n")
 
 
 class GoogleStepTests(unittest.TestCase):
@@ -94,8 +112,6 @@ class GoogleStepTests(unittest.TestCase):
     - test_pair_is_stored, both fields given: the pair goes through store
     """
 
-    SET = googleoauth.GoogleStatus(configured=True, redirect_uri=CALLBACK)
-
     def test_left_empty_is_not_set(self) -> None:
         """No field given: nothing runs, and the status reads as not set.
 
@@ -103,7 +119,7 @@ class GoogleStepTests(unittest.TestCase):
         """
         with mock.patch.object(googleoauth, "store") as store:
             found = setup.google_step(VALUES)
-        self.assertEqual(found, googleoauth.GoogleStatus(configured=False))
+        self.assertEqual(found, UNSET)
         store.assert_not_called()
 
     def test_pair_is_stored(self) -> None:
@@ -111,124 +127,29 @@ class GoogleStepTests(unittest.TestCase):
 
         - the status after the store comes back
         """
-        with mock.patch.object(googleoauth, "store", return_value=self.SET) as store:
-            found = setup.google_step(WITH_GOOGLE)
-        self.assertEqual(found, self.SET)
+        with mock.patch.object(googleoauth, "store", return_value=SET) as store:
+            found = setup.google_step(replace(VALUES, google_key=CLIENT_ID, google_secret=SECRET))
+        self.assertEqual(found, SET)
         store.assert_called_once_with(CLIENT_ID, SECRET)
 
 
-class PiStepTests(unittest.TestCase):
-    """The key or the sign-in, the model list, the analytics opt-out.
-
-    Tests script the pi verbs and read the outcome.
-
-    - test_key_provider_saves_the_key_then_the_opt_out, the typed key goes
-      to pi's file; the model list is fetched, then the opt-out is written
-    - test_sign_in_provider_saves_no_key, a sign-in-only provider has no
-      key to save
-    - test_no_model_listed_is_a_failed_outcome, an empty list is the
-      report part: the credential is missing or wrong
-    - test_unexpected_error_propagates, only pi's refusals are report parts
-    """
-
-    def test_key_provider_saves_the_key_then_the_opt_out(self) -> None:
-        """The typed key goes to pi's file; the model list is fetched, then the opt-out.
-
-        - a non-empty list is the whole test; no model is chosen or saved
-        """
-        with (
-            mock.patch.object(piauth, "store_key") as store,
-            mock.patch.object(
-                piauth, "list_models", mock.AsyncMock(return_value=["glm-4.7", "glm-5.4"])
-            ) as models,
-            mock.patch.object(piauth, "opt_out_of_analytics") as opt_out,
-        ):
-            found = setup.pi_step(ZAI, API_KEY)
-        store.assert_called_once_with("zai", API_KEY)
-        models.assert_awaited_once_with("zai")
-        opt_out.assert_called_once_with()
-        self.assertEqual(found, ENABLED)
-
-    def test_sign_in_provider_saves_no_key(self) -> None:
-        """A sign-in-only provider has no key to save; the list and the opt-out follow.
-
-        - its sign-in ran on the screen
-        """
-        with (
-            mock.patch.object(piauth, "store_key") as store,
-            mock.patch.object(
-                piauth, "list_models", mock.AsyncMock(return_value=["gpt-5-codex", "gpt-5"])
-            ),
-            mock.patch.object(piauth, "opt_out_of_analytics") as opt_out,
-        ):
-            found = setup.pi_step(CODEX, "")
-        store.assert_not_called()
-        opt_out.assert_called_once_with()
-        self.assertEqual(
-            found,
-            setup.PiOutcome(
-                provider="openai-codex", login="pi auth login openai-codex --no-browser"
-            ),
-        )
-
-    def test_no_model_listed_is_a_failed_outcome(self) -> None:
-        """An empty model list is the report part: the credential is missing or wrong.
-
-        - nothing is written
-        """
-        with (
-            mock.patch.object(piauth, "store_key"),
-            mock.patch.object(piauth, "list_models", mock.AsyncMock(return_value=[])),
-            mock.patch.object(piauth, "opt_out_of_analytics") as opt_out,
-        ):
-            found = setup.pi_step(CODEX, "")
-        self.assertEqual(
-            found,
-            setup.PiOutcome(
-                provider="openai-codex",
-                login="pi auth login openai-codex --no-browser",
-                error="pi lists no model for openai-codex — the credential may be missing or wrong",
-            ),
-        )
-        opt_out.assert_not_called()
-
-    def test_unexpected_error_propagates(self) -> None:
-        """Only pi's refusals are report parts.
-
-        - a broken pi environment raises on
-        """
-        with (
-            mock.patch.object(piauth, "store_key"),
-            mock.patch.object(
-                piauth, "list_models", mock.AsyncMock(side_effect=FileNotFoundError("no pi"))
-            ),
-            self.assertRaisesRegex(FileNotFoundError, r"^no pi$"),
-        ):
-            setup.pi_step(ZAI, API_KEY)
-
-
 class RunStepsTests(unittest.TestCase):
-    """The steps run in order and make one Outcome.
+    """The steps run in order and make one StepsOutcome.
 
     Tests script each step and record the order they ran in.
 
-    - test_steps_run_in_order, domain, superuser, Google, pi — and the
-      homepage comes from the screen
-    - test_the_same_domain_runs_no_step, a domain equal to the one in
-      effect is not set again
+    - test_steps_run_in_order, superuser, link, Google — with what the
+      installer's flags handed on
     - test_superuser_failure_propagates, a failing superuser verb is this
       repo's own bug: it propagates
     """
 
     def test_steps_run_in_order(self) -> None:
-        """The domain, superuser, Google and pi steps run in that order.
+        """The superuser, its link and Google steps run in that order.
 
-        - the domain is set first, so the links carry the new origin
-        - the superuser is created with the typed details; no one asks first
-        - pi gets the key the screen collected
+        - the superuser is created from the flags' details; no one asks first
         """
         order: list[str] = []
-        unset = googleoauth.GoogleStatus(configured=False)
 
         def step(name: str, result: object) -> Callable[..., object]:
             """Return a stand-in that records its name, then answers."""
@@ -239,49 +160,26 @@ class RunStepsTests(unittest.TestCase):
 
             return run
 
-        changed = replace(WITH_GOOGLE, set_domain=True)
         with (
-            mock.patch.object(
-                setup_app, "apply_domain", side_effect=step("domain", None)
-            ) as domain,
             mock.patch.object(
                 superuserloginlink, "create_first", side_effect=step("superuser", JANE)
             ) as create,
             mock.patch.object(
                 superuserloginlink, "login_link", side_effect=step("link", LINK)
             ) as mint,
-            mock.patch.object(setup, "google_step", side_effect=step("google", unset)) as google,
-            mock.patch.object(setup, "pi_step", side_effect=step("pi", ENABLED)) as pi,
+            mock.patch.object(setup, "google_step", side_effect=step("google", UNSET)) as google,
         ):
-            found = setup.run_steps(changed)
-        self.assertEqual(order, ["domain", "superuser", "link", "google", "pi"])
-        domain.assert_called_once_with("https://desmo.example")
+            found = setup.run_steps(VALUES)
+        self.assertEqual(order, ["superuser", "link", "google"])
         create.assert_called_once_with("Jane", "Doe", "jane@example.com")
         mint.assert_called_once_with("jane@example.com")
-        google.assert_called_once_with(changed)
-        pi.assert_called_once_with(ZAI, API_KEY)
-        self.assertEqual(found, outcome(unset, ENABLED))
-
-    def test_the_same_domain_runs_no_step(self) -> None:
-        """A domain equal to the one in effect is not set again.
-
-        - no service restarts; the steps start with the superuser
-        """
-        unset = googleoauth.GoogleStatus(configured=False)
-        with (
-            mock.patch.object(setup_app, "apply_domain") as domain,
-            mock.patch.object(superuserloginlink, "create_first", return_value=JANE),
-            mock.patch.object(superuserloginlink, "login_link", return_value=LINK),
-            mock.patch.object(setup, "google_step", return_value=unset),
-            mock.patch.object(setup, "pi_step", return_value=ENABLED),
-        ):
-            setup.run_steps(VALUES)
-        domain.assert_not_called()
+        google.assert_called_once_with(VALUES)
+        self.assertEqual(found, outcome(UNSET))
 
     def test_superuser_failure_propagates(self) -> None:
         """A failing superuser verb propagates: it is this repo's own bug.
 
-        - Google and pi never start
+        - Google never starts
         """
         refusal = "createuser failed (exit code 1): database is unreachable"
         with (
@@ -291,50 +189,163 @@ class RunStepsTests(unittest.TestCase):
                 side_effect=superuserloginlink.SetupError(refusal),
             ),
             mock.patch.object(setup, "google_step") as google,
-            mock.patch.object(setup, "pi_step") as pi,
             self.assertRaisesRegex(superuserloginlink.SetupError, r"^createuser failed"),
         ):
             setup.run_steps(VALUES)
         google.assert_not_called()
-        pi.assert_not_called()
+
+
+class PlanPiTests(unittest.TestCase):
+    """pi's registry decides which command the report names.
+
+    Tests script pi's registry and read the plan.
+
+    - test_a_listed_provider_is_found, with pi's providers beside it
+    - test_an_unknown_provider_is_not_named, the plan names pi's providers
+    - test_an_unreachable_registry_is_pi_s_refusal, the plan carries the error
+    """
+
+    def test_a_listed_provider_is_found(self) -> None:
+        """A provider pi lists comes back with its way of signing in.
+
+        - a key provider keeps --api-key in its command
+        """
+        with mock.patch.object(piauth, "catalog", mock.AsyncMock(return_value=CATALOG)):
+            plan = setup.plan_pi("zai")
+        self.assertEqual(plan, PLANNED)
+        self.assertEqual(" ".join(piauth.login_command(plan.provider or CODEX)), SIGN_IN)
+
+    def test_an_unknown_provider_is_not_named(self) -> None:
+        """A provider pi does not list is not named.
+
+        - the plan names pi's providers, for the report
+        """
+        with mock.patch.object(piauth, "catalog", mock.AsyncMock(return_value=CATALOG)):
+            plan = setup.plan_pi("nope")
+        self.assertEqual(
+            plan,
+            setup.PiPlan(provider_id="nope", provider=None, known=["zai", "openai-codex"]),
+        )
+
+    def test_an_unreachable_registry_is_pi_s_refusal(self) -> None:
+        """A registry that cannot be read is a plan carrying pi's error.
+
+        - nothing is raised: the report says it
+        """
+        with mock.patch.object(
+            piauth, "catalog", mock.AsyncMock(side_effect=piauth.PiError("auth registry failed"))
+        ):
+            plan = setup.plan_pi("zai")
+        self.assertEqual(
+            plan, setup.PiPlan(provider_id="zai", provider=None, error="auth registry failed")
+        )
 
 
 class ReportTests(unittest.TestCase):
-    """Three parts under bold headings, coloured or plain.
+    """Three sections under bold headings, coloured or plain.
 
-    Tests build Outcomes and compare whole reports.
+    Tests build StepsOutcomes, plans and pi's results, and read what
+    print_report() writes to stdout.
 
-    - test_everything_set, the three parts, two spaces under each heading
+    - test_the_report_prints_line_by_line_and_ends_with_a_newline
+    - test_everything_set, the three sections, two spaces under each heading;
+      the Pi section is one line, a green Test: Passed
+    - test_a_sign_in_provider_gets_no_browser, and a link where a key
+      provider has a paste
+    - test_a_failed_prompt_shows_the_result_then_both_commands, the fix
+      in order, and that the key is pasted unseen
+    - test_a_prompt_that_could_not_run_names_why, the same fix after a reason
     - test_google_left_empty_names_the_by_hand_line, the one command that
       adds Google later
-    - test_pi_failure_names_the_login_command, pi's own command to run,
-      with the reason under it
-    - test_color_wraps_headings_and_what_the_operator_acts_on, the bold
-      headings, the link, the by-hand line and the failure
+    - test_an_unknown_provider_names_pi_s_providers
+    - test_an_unreachable_pi_names_the_error
+    - test_color_wraps_headings_and_what_the_operator_acts_on
     """
 
-    SET = googleoauth.GoogleStatus(configured=True, redirect_uri=CALLBACK)
-    UNSET = googleoauth.GoogleStatus(configured=False)
+    def test_the_report_prints_line_by_line_and_ends_with_a_newline(self) -> None:
+        """print_report writes to stdout, one line per print, and one newline ends it.
+
+        - both blank lines between the three sections come out
+        - the last line is the Pi result, with one newline after it
+        """
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            setup.print_report(outcome(SET), PLANNED, GOOD)
+        printed = out.getvalue()
+        self.assertEqual(printed.count("\n\n"), 2)
+        self.assertTrue(printed.endswith("  Test: Passed — pi answered the test prompt\n"))
 
     def test_everything_set(self) -> None:
-        """Everything set prints its three parts, a blank line apart.
+        """Everything set prints its three sections, a blank line apart.
 
         - the link line carries the superuser's full name
-        - two spaces of indent under each heading
-        - pi's part names the provider, not a model: pi picks its own
+        - the Pi section is one line: a green Test: Passed
         """
         self.assertEqual(
-            setup.format_report(outcome(self.SET, ENABLED)),
-            f"Login stuff\n"
+            report(SET),
+            "Login\n"
             f"  Login link for Jane Doe: {LINK}\n"
             "  Homepage link: https://desmo.example\n"
             "\n"
-            "Google stuff\n"
+            "Google\n"
             "  Google login is set\n"
             f"    Authorized redirect URL: {CALLBACK}\n"
             "\n"
             "Pi\n"
-            "  Pi is enabled with zai. Just run `pi`",
+            "  Test: Passed — pi answered the test prompt",
+        )
+
+    def test_a_sign_in_provider_gets_no_browser(self) -> None:
+        """A provider that only signs in gets --no-browser; the test is the same prompt.
+
+        - under Sign in: its login command, and a note that pi prints a link, not a key
+        - under Test again: the same test prompt as any provider
+        """
+        plan = setup.PiPlan(provider_id="openai-codex", provider=CODEX)
+        self.assertEqual(
+            report(UNSET, plan, BAD).split("\n\n")[2],
+            "Pi\n  Test: Failed — pi could not answer the test prompt\n"
+            "  Sign in:\n"
+            "    pi auth login openai-codex --no-browser\n"
+            "    pi prints a link and a code: sign in with a browser on any machine.\n"
+            "  Test again:\n"
+            f"    {CHECK}",
+        )
+
+    def test_a_failed_prompt_shows_the_result_then_both_commands(self) -> None:
+        """A fail prints the result first, then the two commands that fix it.
+
+        - each command under its own heading, to run in that order
+        - for a key provider, that the key is pasted and does not show
+        """
+        self.assertEqual(
+            report(SET, auth=BAD).split("\n\n")[2],
+            "Pi\n  Test: Failed — pi could not answer the test prompt\n"
+            "  Sign in:\n"
+            f"    {SIGN_IN}\n"
+            "    pi asks for the key: paste it, then press Enter."
+            " The key does not appear on screen as you paste it — that is normal.\n"
+            "  Test again:\n"
+            f"    {CHECK}",
+        )
+
+    def test_a_prompt_that_could_not_run_names_why(self) -> None:
+        """A prompt pi could not run shows Failed with the reason in brackets, then the same fix.
+
+        - the reason sits in brackets after Failed
+        - the two sections that fix it follow, as for any fail
+        """
+        self.assertEqual(
+            report(SET, auth=LOST).split("\n\n")[2],
+            "Pi\n"
+            "  Test: Failed (the test prompt did not finish: no pi)"
+            " — pi could not answer the test prompt\n"
+            "  Sign in:\n"
+            f"    {SIGN_IN}\n"
+            "    pi asks for the key: paste it, then press Enter."
+            " The key does not appear on screen as you paste it — that is normal.\n"
+            "  Test again:\n"
+            f"    {CHECK}",
         )
 
     def test_google_left_empty_names_the_by_hand_line(self) -> None:
@@ -349,236 +360,455 @@ class ReportTests(unittest.TestCase):
             f"`cd {repo} && ./run djangomanage addoauth google <client_id> <secret>`",
         )
         self.assertEqual(
-            setup.format_report(outcome(self.UNSET, ENABLED)).split("\n\n")[1],
-            f"Google stuff\n  {setup.google_unset_message()}",
+            report(UNSET).split("\n\n")[1],
+            f"Google\n  {setup.google_unset_message()}",
         )
 
-    def test_pi_failure_names_the_login_command(self) -> None:
-        """A failed pi prints pi's own command, with the reason under it.
+    def test_an_unknown_provider_names_pi_s_providers(self) -> None:
+        """A provider pi does not list is said so, with pi's own providers, and no command.
 
-        - the command carries the provider's flag
+        - the unknown id, in quotes
+        - pi's own providers, comma-separated
         """
-        failed = setup.PiOutcome(
-            provider="zai", login=LOGIN, error="pi's login stored no credential"
-        )
+        unknown = setup.PiPlan(provider_id="nope", provider=None, known=["zai", "openai-codex"])
         self.assertEqual(
-            setup.format_report(outcome(self.SET, failed)).split("\n\n")[2],
-            "Pi\n"
-            "  Pi configuration failed. You should run `pi auth login zai --api-key`. Then run `pi`\n"
-            "    pi's login stored no credential",
+            report(SET, unknown, setup.PiAuthOutput()).split("\n\n")[2],
+            "Pi\n  pi lists no provider 'nope'. Its providers: zai, openai-codex",
+        )
+
+    def test_an_unreachable_pi_names_the_error(self) -> None:
+        """A registry pi could not read is said so, in pi's own words.
+
+        - its last line, after: pi could not be asked for its providers:
+        """
+        broken = setup.PiPlan(provider_id="zai", provider=None, error="auth registry failed")
+        self.assertEqual(
+            report(SET, broken, setup.PiAuthOutput()).split("\n\n")[2],
+            "Pi\n  pi could not be asked for its providers: auth registry failed",
         )
 
     def test_color_wraps_headings_and_what_the_operator_acts_on(self) -> None:
         """With color on, the headings are bold and the acted-on lines are painted.
 
-        - the homepage, "Google login is set" and the enabled line stay plain
+        - Test: Passed is green and Test: Failed red, whole lines, indent
+          included
+        - the two commands to run are yellow; the homepage and the prose
+          stay plain
         """
         green, yellow, red, bold = setup.GREEN, setup.YELLOW, setup.RED, setup.BOLD
-        painted = setup.format_report(outcome(self.SET, ENABLED), color=True).split("\n")
-        self.assertEqual(painted[0], f"{bold}Login stuff{setup.RESET}")
-        self.assertEqual(painted[1], f"  {green}Login link for Jane Doe: {LINK}{setup.RESET}")
+        painted = report(SET, color=True).split("\n")
+        self.assertEqual(painted[0], f"{bold}Login{setup.RESET}")
+        self.assertEqual(painted[1], f"{green}  Login link for Jane Doe: {LINK}{setup.RESET}")
         self.assertEqual(painted[2], "  Homepage link: https://desmo.example")
-        self.assertEqual(painted[4], f"{bold}Google stuff{setup.RESET}")
-        self.assertEqual(painted[5], "  Google login is set")
-        self.assertEqual(painted[6], f"    {green}Authorized redirect URL: {CALLBACK}{setup.RESET}")
+        self.assertEqual(painted[4], f"{bold}Google{setup.RESET}")
+        self.assertEqual(painted[6], f"{green}    Authorized redirect URL: {CALLBACK}{setup.RESET}")
         self.assertEqual(painted[8], f"{bold}Pi{setup.RESET}")
-        self.assertEqual(painted[9], "  Pi is enabled with zai. Just run `pi`")
-        failed = setup.PiOutcome(provider="zai", login=LOGIN, error="not_ready")
-        painted = setup.format_report(outcome(self.UNSET, failed), color=True).split("\n")
-        self.assertEqual(painted[5], f"  {yellow}{setup.google_unset_message()}{setup.RESET}")
-        self.assertEqual(painted[7], f"{bold}Pi{setup.RESET}")
+        self.assertEqual(
+            painted[9],
+            f"{green}  Test: Passed — pi answered the test prompt{setup.RESET}",
+        )
+        failed = report(SET, auth=BAD, color=True).split("\n")
+        self.assertEqual(
+            failed[9],
+            f"{red}  Test: Failed — pi could not answer the test prompt{setup.RESET}",
+        )
+        self.assertEqual(failed[10], "  Sign in:")
+        self.assertEqual(failed[11], f"{yellow}    {SIGN_IN}{setup.RESET}")
+        self.assertEqual(
+            failed[12],
+            "    pi asks for the key: paste it, then press Enter."
+            " The key does not appear on screen as you paste it — that is normal.",
+        )
+        self.assertEqual(failed[13], "  Test again:")
+        self.assertEqual(failed[14], f"{yellow}    {CHECK}{setup.RESET}")
+        broken = setup.PiPlan(provider_id="zai", provider=None, error="auth registry failed")
+        painted = report(UNSET, broken, setup.PiAuthOutput(), color=True).split("\n")
+        self.assertEqual(painted[5], f"{yellow}  {setup.google_unset_message()}{setup.RESET}")
         self.assertEqual(
             painted[8],
-            f"  {red}Pi configuration failed. You should run `{LOGIN}`. Then run `pi`{setup.RESET}",
+            f"{red}  pi could not be asked for its providers: auth registry failed{setup.RESET}",
         )
-        self.assertEqual(painted[9], "    not_ready")
-        self.assertNotIn("\033[", setup.format_report(outcome(self.UNSET, failed)))
+        self.assertNotIn("\033[", report(UNSET, broken, setup.PiAuthOutput()))
 
 
-class DropStaleInputTests(unittest.TestCase):
-    """Keystrokes buffered before the screen starts are dropped.
+class PiTestTests(unittest.TestCase):
+    """A key goes into pi's file, a sign-in provider's login runs; then the prompt's exit code.
 
-    Tests stand in for stdin and for the tty flush.
+    Tests stand in for stdin, for pi's file, login and prompt.
 
-    - test_a_terminal_is_flushed, tcflush(TCIFLUSH) on stdin's descriptor
-    - test_a_pipe_is_left_alone, no flush when stdin is not a terminal
+    - test_a_key_is_stored_then_the_prompt_passes, no login on the terminal
+    - test_a_key_that_fails_the_prompt_is_failed
+    - test_a_sign_in_provider_runs_its_login_on_the_terminal
+    - test_a_sign_in_provider_without_a_terminal_signs_nothing_in
+    - test_a_key_provider_without_a_key_signs_nothing_in
+    - test_a_key_for_a_provider_without_keys_is_a_note
+    - test_a_prompt_that_cannot_run_is_a_note
     """
 
-    def test_a_terminal_is_flushed(self) -> None:
-        """A terminal gets its pending input flushed.
-
-        - the call is tcflush with TCIFLUSH on stdin's descriptor
-        """
+    def terminal(self, *, isatty: bool) -> mock.Mock:
+        """Return a stdin stand-in that answers ``isatty`` as asked."""
         stdin = mock.Mock()
-        stdin.isatty.return_value = True
-        stdin.fileno.return_value = 7
-        with mock.patch("sys.stdin", stdin), mock.patch("termios.tcflush") as flush:
-            setup.drop_stale_input()
-        flush.assert_called_once_with(7, termios.TCIFLUSH)
+        stdin.isatty.return_value = isatty
+        return stdin
 
-    def test_a_pipe_is_left_alone(self) -> None:
-        """A pipe is left alone.
+    def test_a_key_is_stored_then_the_prompt_passes(self) -> None:
+        """A key is written for pi first, then the prompt runs; exit 0 passes.
 
-        - no flush when stdin is not a terminal
+        - nothing is asked on the terminal
         """
-        stdin = mock.Mock()
-        stdin.isatty.return_value = False
-        with mock.patch("sys.stdin", stdin), mock.patch("termios.tcflush") as flush:
-            setup.drop_stale_input()
-        flush.assert_not_called()
+        events: list[str] = []
+
+        def stored(_provider: piauth.Provider, _key: str) -> None:
+            """Record the store's place in the order."""
+            events.append("store")
+
+        def prompted() -> int:
+            """Record the prompt's place in the order."""
+            events.append("prompt")
+            return 0
+
+        with (
+            mock.patch("sys.stdin", self.terminal(isatty=True)),
+            mock.patch.object(piauth, "store_key", side_effect=stored) as store,
+            mock.patch.object(piauth, "login") as login,
+            mock.patch.object(piauth, "test_prompt", side_effect=prompted),
+        ):
+            found = setup.pi_test(ZAI, "sk-test")
+        store.assert_called_once_with(ZAI, "sk-test")
+        login.assert_not_called()
+        self.assertEqual((events, found), (["store", "prompt"], GOOD))
+
+    def test_a_key_that_fails_the_prompt_is_failed(self) -> None:
+        """A stored key the provider refuses is Failed with nothing after it.
+
+        - the prompt's exit code decides; the key is not read again
+        - no note
+        """
+        with (
+            mock.patch.object(piauth, "store_key"),
+            mock.patch.object(piauth, "test_prompt", return_value=1),
+        ):
+            self.assertEqual(setup.pi_test(ZAI, "sk-test"), BAD)
+
+    def test_a_sign_in_provider_runs_its_login_on_the_terminal(self) -> None:
+        """A sign-in provider with no key runs its login on the terminal, then the prompt.
+
+        - the provider's own login runs once
+        - nothing is stored
+        - the prompt's exit 0 is Passed
+        """
+        with (
+            mock.patch("sys.stdin", self.terminal(isatty=True)),
+            mock.patch.object(piauth, "store_key") as store,
+            mock.patch.object(piauth, "login") as login,
+            mock.patch.object(piauth, "test_prompt", return_value=0),
+        ):
+            found = setup.pi_test(CODEX)
+        login.assert_called_once_with(CODEX)
+        store.assert_not_called()
+        self.assertEqual(found, GOOD)
+
+    def test_a_sign_in_provider_without_a_terminal_signs_nothing_in(self) -> None:
+        """Without a terminal the login is skipped, and the prompt alone decides.
+
+        - no login runs
+        - the prompt's exit 1 is Failed
+        """
+        with (
+            mock.patch("sys.stdin", self.terminal(isatty=False)),
+            mock.patch.object(piauth, "login") as login,
+            mock.patch.object(piauth, "test_prompt", return_value=1),
+        ):
+            self.assertEqual(setup.pi_test(CODEX), BAD)
+        login.assert_not_called()
+
+    def test_a_key_provider_without_a_key_signs_nothing_in(self) -> None:
+        """A key provider with no key gets no login and no store; the prompt alone decides.
+
+        - nothing is stored, no login runs
+        - the prompt's exit 1 is Failed
+        """
+        with (
+            mock.patch("sys.stdin", self.terminal(isatty=True)),
+            mock.patch.object(piauth, "store_key") as store,
+            mock.patch.object(piauth, "login") as login,
+            mock.patch.object(piauth, "test_prompt", return_value=1),
+        ):
+            self.assertEqual(setup.pi_test(ZAI), BAD)
+        store.assert_not_called()
+        login.assert_not_called()
+
+    def test_a_key_for_a_provider_without_keys_is_a_note(self) -> None:
+        """A key for a provider that takes none is refused before anything runs.
+
+        - the note names the provider
+        - passed stays False
+        - nothing is stored or run
+        """
+        with (
+            mock.patch.object(piauth, "store_key") as store,
+            mock.patch.object(piauth, "test_prompt") as prompted,
+        ):
+            found = setup.pi_test(CODEX, "sk-test")
+        self.assertEqual(found.note, "openai-codex takes no API key")
+        self.assertFalse(found.passed)
+        store.assert_not_called()
+        prompted.assert_not_called()
+
+    def test_a_prompt_that_cannot_run_is_a_note(self) -> None:
+        """A pi that cannot run is Failed with the reason; nothing raises.
+
+        - the note carries the reason
+        - passed stays False
+        """
+        with (
+            mock.patch("sys.stdin", self.terminal(isatty=False)),
+            mock.patch.object(
+                piauth,
+                "test_prompt",
+                side_effect=piauth.PiError("the test prompt did not finish: no pi"),
+            ),
+        ):
+            self.assertEqual(setup.pi_test(ZAI), LOST)
 
 
 class MainTests(unittest.TestCase):
-    """One way through: Next, the steps, the report; a crash propagates.
+    """One way through: steps, pi's test, report; a crash propagates.
 
-    Tests stand in for the app and for the steps, then read what main() prints.
+    Tests script the steps, the plan and the test, then read what
+    run_first() prints.
 
-    - test_next_runs_the_steps_and_prints_the_report, exit 0
-    - test_no_next_exits_1_without_a_report, a screen that ended without
-      Next is a crash or a closed terminal
-    - test_signals_through_the_steps, ctrl+c cannot end the run, and
-      Textual's stop/continue handlers are gone
+    - test_the_steps_then_the_test_then_the_report, in that order; exit 0
+    - test_a_key_on_the_command_line_reaches_the_test
+    - test_an_unknown_provider_prints_the_report_and_tests_nothing
+    - test_ctrl_c_is_ignored_through_the_run
     - test_crash_propagates, a failing step is Python's own traceback
     """
 
-    class FakeApp:
-        """The app as main() sees it: run(), then values."""
+    def setUp(self) -> None:
+        """Put ctrl+c back after each test: the run leaves SIGINT ignored.
 
-        def __init__(self, values: setup_app.Values | None) -> None:
-            self.values = values
-            self.ran = False
+        - so no later test, in this module or another, inherits a dead ctrl+c
+        """
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
 
-        def run(self) -> None:
-            """Record that the screen ran."""
-            self.ran = True
-
-    def run_main(
+    def run_first(
         self,
-        app: FakeApp,
-        steps: setup.Outcome
-        | Exception
-        | Callable[[setup_app.Values], setup.Outcome]
-        | None = None,
-    ) -> tuple[int, str, str]:
-        """Call setup.main() on the fake app; return the exit code, stdout and stderr.
+        args: setup.InstallArgs = ARGS,
+        *,
+        plan: setup.PiPlan = PLANNED,
+        google: googleoauth.GoogleStatus = UNSET,
+        seen: list[object] | None = None,
+    ) -> tuple[int, str, mock.Mock]:
+        """Call setup.run_first() on scripted steps.
 
-        ``steps`` is what run_steps answers, the error it raises, or its
-        stand-in.
+        Returns the exit code, stdout, and the test stand-in; ``seen``
+        collects the SIGINT dispositions seen while the run went.
         """
-        if isinstance(steps, Exception) or callable(steps):
-            patched = mock.patch("ops.setup.run_steps", side_effect=steps)
-        else:
-            patched = mock.patch("ops.setup.run_steps", return_value=steps)
-        out, err = io.StringIO(), io.StringIO()
+        events: list[str] = []
+
+        def planned(_provider_id: str) -> setup.PiPlan:
+            """Record the registry lookup's place in the order, and the SIGINT disposition then."""
+            events.append("plan")
+            if seen is not None:
+                seen.append(signal.getsignal(signal.SIGINT))
+            return plan
+
+        def tested(_provider: piauth.Provider, _key: str = "") -> setup.PiAuthOutput:
+            """Record the test's place in the order."""
+            events.append("test")
+            return GOOD
+
+        def reported(
+            _outcome: setup.StepsOutcome,
+            _plan: setup.PiPlan,
+            _auth: setup.PiAuthOutput,
+            **_kwargs: object,
+        ) -> None:
+            """Record the report's place in the order, and print a stand-in."""
+            events.append("report")
+            print("<<report>>")
+
+        out = io.StringIO()
         with (
-            mock.patch("ops.setup_app.SetupApp", return_value=app),
-            mock.patch("ops.setup.drop_stale_input"),
-            patched,
+            mock.patch.object(superuserloginlink, "create_first", return_value=JANE),
+            mock.patch.object(superuserloginlink, "login_link", return_value=LINK),
+            mock.patch.object(setup, "google_step", return_value=google) as google_step,
+            mock.patch.object(setup, "plan_pi", side_effect=planned) as planned_pi,
+            mock.patch.object(setup, "pi_test", side_effect=tested) as pi_test,
+            mock.patch.object(setup, "print_report", side_effect=reported),
             contextlib.redirect_stdout(out),
-            contextlib.redirect_stderr(err),
         ):
-            code = setup.main()
-        self.assertTrue(app.ran)
-        return code, out.getvalue(), err.getvalue()
+            code = setup.run_first(args)
+        planned_pi.assert_called_once_with(args.pi_provider)
+        google_step.assert_called_once_with(setup.values_of(args))
+        self.events = events
+        return code, out.getvalue(), pi_test
 
-    def test_next_runs_the_steps_and_prints_the_report(self) -> None:
-        """A saved screen runs the steps, prints the report and exits 0.
+    def test_the_steps_then_the_test_then_the_report(self) -> None:
+        """The steps run, pi is tested, the report prints, in that order.
 
-        - the screen's values reach the steps
+        - the test gets the planned provider and the key
+        - exit 0, with the report on stdout
         """
-        found = outcome(googleoauth.GoogleStatus(configured=False), ENABLED)
-        code, out, err = self.run_main(self.FakeApp(VALUES), steps=found)
+        code, out, pi_test = self.run_first()
+        self.assertEqual((code, self.events), (0, ["plan", "test", "report"]))
+        pi_test.assert_called_once_with(ZAI, "")
+        self.assertEqual(out, "<<report>>\n")
+
+    def test_a_key_on_the_command_line_reaches_the_test(self) -> None:
+        """A --pi-key given rides to pi's test as given; nothing else changes.
+
+        - exit 0
+        - pi's test gets the flag's key
+        """
+        code, _out, pi_test = self.run_first(replace(ARGS, pi_key="flag-key"))
         self.assertEqual(code, 0)
-        self.assertEqual(out.strip(), setup.format_report(found))
-        self.assertEqual(err, "")
+        pi_test.assert_called_once_with(ZAI, "flag-key")
 
-    def test_no_next_exits_1_without_a_report(self) -> None:
-        """A screen that ended without Next exits 1 and prints nothing.
+    def test_an_unknown_provider_prints_the_report_and_tests_nothing(self) -> None:
+        """With no provider to name, the report prints and nothing is tested.
 
-        - no steps run: there is nothing to report
+        - exit 0: the report is the whole outcome
         """
-        with mock.patch("ops.setup.run_steps") as steps:
-            code, out, err = self.run_main(self.FakeApp(None))
-        steps.assert_not_called()
-        self.assertEqual((code, out, err), (1, "", ""))
+        unknown = setup.PiPlan(provider_id="nope", provider=None, known=["zai"])
+        code, out, pi_test = self.run_first(plan=unknown)
+        self.assertEqual((code, self.events, out), (0, ["plan", "report"], "<<report>>\n"))
+        pi_test.assert_not_called()
 
-    def test_signals_through_the_steps(self) -> None:
-        """ctrl+c cannot end the run, and Textual's stop/continue handlers are gone.
+    def test_ctrl_c_is_ignored_through_the_run(self) -> None:
+        """ctrl+c cannot end the run: a half-made superuser is worse than a late one.
 
-        - SIGINT is ignored while the steps run (pi's own calls run off
-          the terminal)
-        - SIGTSTP and SIGCONT are back to their defaults
+        - SIGINT is ignored by the time the registry is asked
         """
-        watched = (signal.SIGINT, signal.SIGTSTP, signal.SIGCONT)
-        for number in watched:  # main() leaves these set: the process ends after the report
-            self.addCleanup(signal.signal, number, signal.getsignal(number))
         seen: list[object] = []
-
-        def steps(_values: setup_app.Values) -> setup.Outcome:
-            """Record the signal dispositions while the steps run."""
-            seen.extend(signal.getsignal(number) for number in watched)
-            return outcome(googleoauth.GoogleStatus(configured=False), ENABLED)
-
-        code, _out, _err = self.run_main(self.FakeApp(VALUES), steps=steps)
-        self.assertEqual(seen, [signal.SIG_IGN, signal.SIG_DFL, signal.SIG_DFL])
-        self.assertEqual(code, 0)
+        code, _out, _tested = self.run_first(seen=seen)
+        self.assertEqual((code, seen), (0, [signal.SIG_IGN]))
 
     def test_crash_propagates(self) -> None:
         """A failing step is Python's own traceback: it propagates.
 
-        - nothing is caught, and the report never prints
+        - nothing is printed or tested
         """
         refusal = "createuser failed (exit code 1): database is unreachable"
-        with self.assertRaisesRegex(superuserloginlink.SetupError, r"^createuser failed"):
-            self.run_main(self.FakeApp(VALUES), steps=superuserloginlink.SetupError(refusal))
+        out = io.StringIO()
+        with (
+            mock.patch.object(
+                superuserloginlink,
+                "create_first",
+                side_effect=superuserloginlink.SetupError(refusal),
+            ),
+            mock.patch.object(setup, "plan_pi") as planned,
+            mock.patch.object(setup, "pi_test") as tested,
+            contextlib.redirect_stdout(out),
+            self.assertRaisesRegex(superuserloginlink.SetupError, r"^createuser failed"),
+        ):
+            setup.main(argv())
+        self.assertEqual(out.getvalue(), "")
+        planned.assert_not_called()
+        tested.assert_not_called()
 
 
-class ValidateTests(unittest.TestCase):
-    """Every refusal as (field, message), in screen order.
+class ArgsTests(unittest.TestCase):
+    """The installer's eight flags, each checked for shape.
 
-    Tests start from valid answers and change what a field holds.
+    Tests parse argument lists and read what comes back, or what refuses.
 
-    - test_valid_answers_pass, []
-    - test_each_required_field_is_named, a blank name, email or provider
-      names the field
-    - test_bad_email_is_named
-    - test_google_needs_both_fields, the empty one of a half pair is named
-    - test_bad_google_pair_is_refused, the wrong one of the pair is named
-    - test_a_typed_domain_is_a_name_or_the_local_origin
-    - test_a_key_provider_needs_the_key, and a sign-in-only provider does
-      not
-    - test_every_refusal_comes_back_in_screen_order
+    - test_the_flags_parse, the origin drops its spaces and trailing slash
+    - test_a_key_flag_parses, --pi-key arrives; absent, it is empty
+    - test_a_placeholder_is_refused, brackets or an ellipsis in any value
+    - test_a_bad_origin_is_refused
+    - test_a_bad_name_is_refused, a space, a digit first, an underscore, 51 letters
+    - test_a_bad_email_is_refused, no at-sign, or too long
+    - test_a_bad_provider_is_refused
+    - test_a_half_google_pair_is_refused
+    - test_a_bad_google_pair_is_refused
+    - test_a_missing_flag_is_argparse_s_own_refusal, a usage text and code 2
     """
 
-    def test_valid_answers_pass(self) -> None:
-        """Valid answers are not refused.
+    def refusal(self, flags: list[str]) -> str:
+        """Return the message parse_args() refuses ``flags`` with."""
+        # Every refusal starts with its flag; argparse's own exits carry a code, not that.
+        with self.assertRaisesRegex(SystemExit, r"^--") as raised:
+            setup.parse_args(flags)
+        return str(raised.exception.code)
 
-        - a valid Google pair passes too
+    def test_the_flags_parse(self) -> None:
+        """Every flag comes through; the origin loses its spaces and trailing slash.
+
+        - Google's pair arrives whole
         """
-        self.assertEqual(setup_app.validate(VALID, ZAI), [])
-        self.assertEqual(
-            setup_app.validate(replace(VALID, google_key=CLIENT_ID, google_secret=SECRET), ZAI),
-            [],
+        found = setup.parse_args(
+            [
+                *argv(**{"--base-url": "https://desmo.example /"}),
+                "--google-key",
+                CLIENT_ID,
+                "--google-secret",
+                SECRET,
+            ]
         )
+        self.assertEqual(found, WITH_GOOGLE)
+        self.assertEqual(setup.parse_args(argv()), ARGS)
 
-    def test_each_required_field_is_named(self) -> None:
-        """A blank name, email or provider names the field.
+    def test_a_key_flag_parses(self) -> None:
+        """--pi-key arrives as given; absent, it is empty.
 
-        - the name and email hints are the command's own
+        - given: InstallArgs carries it
+        - absent: the empty string
         """
-        for field, message in (
-            ("first", NAME_HINT),
-            ("last", NAME_HINT),
-            ("email", EMAIL_HINT),
-        ):
-            with self.subTest(field=field):
-                self.assertEqual(
-                    setup_app.validate(replace(VALID, **{field: ""}), ZAI),
-                    [(field, message)],
-                )
-        self.assertEqual(setup_app.validate(VALID, None), [("provider", setup_app.PROVIDER_PROMPT)])
+        found = setup.parse_args([*argv(), "--pi-key", "sk-test"])
+        self.assertEqual(found, replace(ARGS, pi_key="sk-test"))
+        self.assertEqual(setup.parse_args(argv()).pi_key, "")
 
-    def test_bad_email_is_named(self) -> None:
+    def test_a_placeholder_is_refused(self) -> None:
+        """A value still carrying brackets or an ellipsis is refused, naming its flag.
+
+        - every flag gets the same line, whichever shape the value otherwise has
+        """
+        placeholders = (
+            ("--base-url", "https://<host>"),
+            ("--first-name", "<first>"),
+            ("--last-name", "<last>"),
+            ("--email", "<jane@example.com>"),
+            ("--pi-provider", "<provider>"),
+            ("--pi-key", "<key>"),
+            ("--google-key", "1234-abc.apps…"),
+            ("--google-secret", "GOCSPX-…"),
+        )
+        for flag, value in placeholders:
+            with self.subTest(flag=flag):
+                flags = [*argv(**{flag: value})] if flag in FLAGS else [*argv(), flag, value]
+                self.assertEqual(
+                    self.refusal(flags),
+                    f"{flag}: a placeholder is not a value (got: '{value}')",
+                )
+
+    def test_a_bad_origin_is_refused(self) -> None:
+        """An origin that is not https://host[:port] is refused with its text.
+
+        - the hint names the shape
+        """
+        for origin in ("http://desmo.example", "desmo.example", "https://desmo.example/path"):
+            with self.subTest(origin=origin):
+                self.assertEqual(
+                    self.refusal(argv(**{"--base-url": origin})),
+                    f"--base-url must be {setup.ORIGIN_HINT} (got: '{origin}')",
+                )
+
+    def test_a_bad_name_is_refused(self) -> None:
+        """A name of the wrong shape is refused for either flag.
+
+        - the hint is the createuser command's own
+        """
+        for flag in ("--first-name", "--last-name"):
+            for name in ("Jane Doe", "3Jane", "Jane_Doe", "J" * 51):
+                with self.subTest(flag=flag, name=name):
+                    self.assertEqual(
+                        self.refusal(argv(**{flag: name})),
+                        f"{flag}: {NAME_HINT} (got: '{name}')",
+                    )
+
+    def test_a_bad_email_is_refused(self) -> None:
         """An email without an at-sign, or one too long, gets the hint.
 
         - the limit is the RFC 5321 forward-path length
@@ -586,288 +816,122 @@ class ValidateTests(unittest.TestCase):
         for email in ("jane.example.com", "jane@" + "x" * 260 + ".com"):
             with self.subTest(email=email[:12]):
                 self.assertEqual(
-                    setup_app.validate(replace(VALID, email=email), ZAI),
-                    [("email", EMAIL_HINT)],
+                    self.refusal(argv(**{"--email": email})),
+                    f"--email: {EMAIL_HINT} (got: '{email}')",
                 )
 
-    def test_google_needs_both_fields(self) -> None:
-        """The empty one of a half pair is named.
+    def test_a_bad_provider_is_refused(self) -> None:
+        """A provider id of the wrong shape is refused with the hint.
 
-        - a key alone names the secret; a secret alone names the key
+        - a stray character, a space, and the empty id: the hint, then the value
         """
-        self.assertEqual(
-            setup_app.validate(replace(VALID, google_key=CLIENT_ID), ZAI),
-            [("google_secret", setup_app.GOOGLE_HALF_HINT)],
-        )
-        self.assertEqual(
-            setup_app.validate(replace(VALID, google_secret=SECRET), ZAI),
-            [("google_key", setup_app.GOOGLE_HALF_HINT)],
-        )
-
-    def test_bad_google_pair_is_refused(self) -> None:
-        """The wrong one of the pair is named.
-
-        - a bad key names the key; a bad secret names the secret
-        """
-        self.assertEqual(
-            setup_app.validate(replace(VALID, google_key="nope", google_secret=SECRET), ZAI),
-            [("google_key", googleoauth.CLIENT_ID_HINT)],
-        )
-        self.assertEqual(
-            setup_app.validate(replace(VALID, google_key=CLIENT_ID, google_secret="short"), ZAI),
-            [("google_secret", googleoauth.SECRET_HINT)],
-        )
-
-    def test_a_typed_domain_is_a_name_or_the_local_origin(self) -> None:
-        """`your.domain`, `sub.your.domain` and the local origin pass; empty and anything else get the hint.
-
-        - the domain cannot be skipped
-        """
-        for typed in ("your.domain", "sub.your.domain", setup_app.LOCAL_DOMAIN):
-            with self.subTest(typed=typed):
-                self.assertEqual(setup_app.validate(replace(VALID, domain=typed), ZAI), [])
-        for typed in (
-            "",
-            "localhost",
-            "localhost:8443",
-            "http://localhost:8443",
-            "https://your.domain",
-            "your.domain:8443",
-            "your.domain/",
-            "local host",
-        ):
-            with self.subTest(typed=typed):
+        for provider in ("zai%", "openai codex", ""):
+            with self.subTest(provider=provider):
                 self.assertEqual(
-                    setup_app.validate(replace(VALID, domain=typed), ZAI),
-                    [("domain", setup_app.DOMAIN_HINT)],
+                    self.refusal(argv(**{"--pi-provider": provider})),
+                    f"--pi-provider: {setup.PROVIDER_HINT} (got: '{provider}')",
                 )
 
-    def test_a_key_provider_needs_the_key(self) -> None:
-        """A provider that takes a key is refused without one.
+    def test_a_half_google_pair_is_refused(self) -> None:
+        """One Google flag of the pair is refused.
 
-        - a sign-in-only provider needs no key
+        - the key alone, and the secret alone
+        - both say the same: GOOGLE_PAIR_HINT
+        """
+        self.assertEqual(self.refusal([*argv(), "--google-key", CLIENT_ID]), setup.GOOGLE_PAIR_HINT)
+        self.assertEqual(self.refusal([*argv(), "--google-secret", SECRET]), setup.GOOGLE_PAIR_HINT)
+
+    def test_a_bad_google_pair_is_refused(self) -> None:
+        """A pair of the wrong shape names the wrong flag with its hint.
+
+        - a bad client id names --google-key
+        - a bad secret names --google-secret
         """
         self.assertEqual(
-            setup_app.validate(replace(VALID, api_key=""), ZAI),
-            [("api_key", setup_app.API_KEY_HINT)],
-        )
-        self.assertEqual(setup_app.validate(replace(VALID, api_key=""), CODEX), [])
-
-    def test_every_refusal_comes_back_in_screen_order(self) -> None:
-        """Every refusal comes back at once, in screen order.
-
-        - domain, then the names, then Google, then pi
-        """
-        answers = replace(
-            VALID,
-            domain="http://x",
-            first="1",
-            email="nope",
-            google_key=CLIENT_ID,
-            provider="",
-            api_key="",
+            self.refusal([*argv(), "--google-key", "desmo.example", "--google-secret", SECRET]),
+            f"--google-key: {googleoauth.CLIENT_ID_HINT}",
         )
         self.assertEqual(
-            [field for field, _message in setup_app.validate(answers, None)],
-            ["domain", "first", "email", "google_secret", "provider"],
+            self.refusal([*argv(), "--google-key", CLIENT_ID, "--google-secret", "short"]),
+            f"--google-secret: {googleoauth.SECRET_HINT}",
         )
 
+    def test_a_missing_flag_is_argparse_s_own_refusal(self) -> None:
+        """A missing or an unknown flag is argparse's refusal: a usage text, code 2.
 
-class TypedOriginTests(unittest.TestCase):
-    """The https origin a typed domain means.
+        - nothing of the first run starts
+        """
+        missing = ["--base-url", "https://desmo.example"]
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(SystemExit, r"^2$"):
+            setup.parse_args(missing)
+        unknown = [*argv(), "--token", "abc123"]
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(SystemExit, r"^2$"):
+            setup.parse_args(unknown)
 
-    Tests feed what the operator types.
 
-    - test_the_local_origin_is_taken_literally, `https://localhost:8443`
-      means itself
-    - test_a_domain_or_a_subdomain_gets_https, `your.domain` and
-      `sub.your.domain` mean `https://…`
-    - test_spaces_around_are_dropped, padding changes nothing
-    - test_anything_else_raises, `localhost`, ports, schemes and slashes
-      raise the hint
+class CommandTests(unittest.TestCase):
+    """The command behind ``./run desmosetup``.
+
+    Tests parse flags with the command's own parser and stand in for the first run.
+
+    - test_help_lists_the_eight_flags, the dispatcher's parser carries them
+    - test_the_flags_reach_the_first_run, checked, from the dispatcher's flags
+    - test_an_unknown_argument_is_refused, a leftover argument names itself
     """
 
-    LOCAL = "https://localhost:8443"
+    FLAGS = (
+        "--base-url",
+        "--first-name",
+        "--last-name",
+        "--email",
+        "--pi-provider",
+        "--pi-key",
+        "--google-key",
+        "--google-secret",
+    )
 
-    def test_the_local_origin_is_taken_literally(self) -> None:
-        """`https://localhost:8443` means itself.
+    def parser(self) -> argparse.ArgumentParser:
+        """Return the parser the dispatcher builds for the command."""
+        return setup.SetupCommand().build_parser()
 
-        - so the report's links carry the port the forward listens on
+    def test_help_lists_the_eight_flags(self) -> None:
+        """The command's help carries the installer's eight flags.
+
+        - the dispatcher's parser is the one ``./run desmosetup --help`` prints
         """
-        self.assertEqual(setup_app.typed_origin(self.LOCAL), self.LOCAL)
-
-    def test_a_domain_or_a_subdomain_gets_https(self) -> None:
-        """`your.domain` means `https://your.domain`.
-
-        - a subdomain is a domain name too
-        """
-        self.assertEqual(setup_app.typed_origin("your.domain"), "https://your.domain")
-        self.assertEqual(setup_app.typed_origin("sub.your.domain"), "https://sub.your.domain")
-
-    def test_spaces_around_are_dropped(self) -> None:
-        """Padding spaces change nothing.
-
-        - inside the text, a space is not a domain name
-        """
-        self.assertEqual(setup_app.typed_origin(f"  {self.LOCAL}  "), self.LOCAL)
-
-    def test_anything_else_raises(self) -> None:
-        """`localhost`, ports, schemes and slashes raise the hint.
-
-        - `localhost` on its own would mean port 443, which nothing
-          forwards: the local origin is typed in full instead
-        - the screen refuses it first; this is the last line of defence
-        """
-        for typed in (
-            "",
-            "localhost",
-            "localhost:8443",
-            "http://localhost:8443",
-            "https://your.domain",
-            "your.domain:8443",
-            "your.domain/",
-            "your..domain",
-            "-your.domain",
+        out = io.StringIO()
+        with (
+            contextlib.redirect_stdout(out),
+            self.assertRaisesRegex(SystemExit, r"^0$"),
         ):
-            with self.subTest(typed=typed), self.assertRaisesRegex(ValueError, "^a domain"):
-                setup_app.typed_origin(typed)
+            self.parser().parse_args(["--help"])
+        for flag in self.FLAGS:
+            self.assertIn(flag, out.getvalue())
 
+    def test_the_flags_reach_the_first_run(self) -> None:
+        """The flags the dispatcher parsed reach the first run as InstallArgs.
 
-class CurrentDomainTests(unittest.TestCase):
-    """The origin read off the credentials env.
-
-    Tests point CREDS_ENV at a temp file and read what comes back.
-
-    - test_without_credentials_env, a machine without the file serves the
-      local origin
-    - test_first_origin_of_the_list, the first of a comma list
-    - test_trailing_slash_is_dropped, the origin comes back bare
-    - test_no_base_urls_line, a file without the line falls back to the
-      local origin
-    - test_parse_absent_line, text without the line parses to ''
-    """
-
-    def setUp(self) -> None:
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.env = Path(temp.name) / ".env.vm"
-        patch = mock.patch.object(setup_app, "CREDS_ENV", self.env)
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def test_without_credentials_env(self) -> None:
-        """A machine without the credentials env serves the local origin.
-
-        - nothing is read
+        - Google's pair and pi's key ride along; a bad shape is still refused
         """
-        self.assertEqual(setup_app.current_domain(), "https://localhost:8443")
+        google = ["--google-key", CLIENT_ID, "--google-secret", SECRET, "--pi-key", "sk-test"]
+        with (
+            mock.patch("ops.setup.run_first", return_value=0) as first,
+            self.assertRaisesRegex(SystemExit, r"^0$"),
+        ):
+            setup.SetupCommand.run(self.parser().parse_args([*argv(), *google]), [])
+        first.assert_called_once_with(replace(WITH_GOOGLE, pi_key="sk-test"))
+        bad = argv(**{"--first-name": "Jane Doe"})
+        with self.assertRaisesRegex(SystemExit, rf"^--first-name: {NAME_HINT}"):
+            setup.SetupCommand.run(self.parser().parse_args(bad), [])
 
-    def test_first_origin_of_the_list(self) -> None:
-        """The first origin of a comma list is the site's.
+    def test_an_unknown_argument_is_refused(self) -> None:
+        """A leftover argument is a usage error naming itself.
 
-        - quotes are dropped
+        - a SystemExit whose message is: unknown argument: --token
         """
-        self.env.write_text('SECRET_KEY="x"\nBASE_URLS="https://a.example, https://b.example"\n')
-        self.assertEqual(setup_app.current_domain(), "https://a.example")
-
-    def test_trailing_slash_is_dropped(self) -> None:
-        """A trailing slash is dropped from the origin.
-
-        - the same origin the site prints in links
-        """
-        self.env.write_text('BASE_URLS="https://a.example/"\n')
-        self.assertEqual(setup_app.current_domain(), "https://a.example")
-
-    def test_no_base_urls_line(self) -> None:
-        """A file without a BASE_URLS line falls back to the local origin.
-
-        - an empty value does too
-        """
-        self.env.write_text('SECRET_KEY="x"\n')
-        self.assertEqual(setup_app.current_domain(), "https://localhost:8443")
-        self.env.write_text('BASE_URLS=""\n')
-        self.assertEqual(setup_app.current_domain(), "https://localhost:8443")
-
-    def test_parse_absent_line(self) -> None:
-        """Text without a BASE_URLS line parses to ''.
-
-        - nothing is guessed
-        """
-        self.assertEqual(setup_app.parse_env_origin("DEBUG=False\n"), "")
-
-
-class ApplyDomainTests(unittest.TestCase):
-    """The provisioner's set-domain step through sudo.
-
-    Tests stand in for the process and read what comes back, or what raises.
-
-    - test_success_returns_nothing, exit 0 is enough: the report shows the
-      origin
-    - test_argv_carries_sudo_and_the_origin, sudo -n, bash, the
-      provisioner, set-domain, the origin
-    - test_refusal_raises_with_its_line, a non-zero exit is a
-      DomainError carrying the last line
-    - test_no_output_is_its_own_message, a silent failure says so
-    """
-
-    def apply(
-        self, returncode: int, stdout: str = "", stderr: str = ""
-    ) -> tuple[object, mock.Mock]:
-        """Run apply_domain on a scripted process.
-
-        Returns what it returned — or the refusal it raised — and the
-        subprocess stand-in.
-        """
-        proc = mock.Mock(returncode=returncode, stdout=stdout, stderr=stderr)
-        with mock.patch("subprocess.run", return_value=proc) as run:
-            result: object = None
-            try:
-                setup_app.apply_domain("https://a.example")
-            except setup_app.DomainError as error:
-                result = str(error)
-            return result, run
-
-    def test_success_returns_nothing(self) -> None:
-        """Exit 0 returns nothing.
-
-        - the report prints the origin; the step's own line is not shown
-        """
-        self.assertIsNone(self.apply(0, stdout="domain set: https://a.example\n")[0])
-
-    def test_argv_carries_sudo_and_the_origin(self) -> None:
-        """The argv is sudo -n, bash, the provisioner, set-domain and the origin.
-
-        - output is captured, so a refusal can show its own last line
-        """
-        _result, run = self.apply(0)
-        run.assert_called_once_with(
-            [
-                "sudo",
-                "-n",
-                "bash",
-                str(setup_app.REPO_ROOT / "deploy" / "inside-vm.sh"),
-                "set-domain",
-                "https://a.example",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    def test_refusal_raises_with_its_line(self) -> None:
-        """A non-zero exit is a DomainError carrying the last line.
-
-        - the line is the provisioner's own refusal
-        """
-        refusal = "REFUSING: one https origin, https://host[:port] (got: 'x')."
-        self.assertEqual(self.apply(1, stderr=refusal + "\n")[0], refusal)
-
-    def test_no_output_is_its_own_message(self) -> None:
-        """A silent failure says so.
-
-        - never an empty message
-        """
-        self.assertEqual(self.apply(1)[0], "no output")
+        args = self.parser().parse_args(argv())
+        with self.assertRaisesRegex(SystemExit, r"^unknown argument: --token$"):
+            setup.SetupCommand.run(args, ["--token", "abc123"])
 
 
 if __name__ == "__main__":

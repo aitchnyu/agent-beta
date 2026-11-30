@@ -22,8 +22,9 @@ via deploy/gen-vapid.py — run by inside-vm.sh provision, which refuses if
 generated secrets are already installed — build-only); in dev, `./run init`
 generates `SECRET_KEY` and `VAPID_PRIVATE_KEY`, and `DB_PASSWORD` is the
 local postgres password. The agent's provider auth lives in pi's own
-stores — written by `desmosetup`, or by hand (`/login`) — and the startup
-model is pi's own pick (`/model` + Ctrl+S); neither is in the env files.
+stores — written by the first run from `--pi-key`, by pi's own login for
+an account provider, or by hand (`/login`) — and the startup model is
+pi's own pick (`/model` + Ctrl+S); neither is in the env files.
 
 ## MAINTAIN-CONSISTENCY markers
 
@@ -61,8 +62,9 @@ function lives depends on its role:
   the HOST driver (`./localvm provision-full <inst>|provision-blank|delete|shell|…`)
   and `runasdesmo <inst> <cmd…>`, the run-as-desmo hop.
 - `deploy/install.sh` — the production entry: curl|bash'd as root inside a
-  fresh VM; builds the payload from a published git ref and execs the
-  provisioner. Owns the repo identity (`repo_url`).
+  fresh VM; checks the operator's flags, builds the payload from a
+  published git ref, execs the provisioner, then starts the first run
+  with those flags. Owns the repo identity (`repo_url`).
 - `ops/checkframework2.py` — the testing battery only (checkframework2's
   in-container gate; run in-container as `uv run --no-sync python -m ops.checkframework2`).
 - `deploy/inside-vm.sh` and `deploy/install-playwright.sh` — whole-script

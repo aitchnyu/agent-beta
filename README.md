@@ -1,38 +1,68 @@
-A Django **single-app template**: clone it, build your app in `ourapp/`, and drive
-changes through an agent that edits a throwaway. **desmo** — the VM/instance
-and service-user name — is a codename for this deployment.
+A template for standing up a web app with AI. Powered by Django, Vue, Pi.
 
 ## Install on your VM (production)
 
 DNS for your domain must already point at the VM.  
-You must get SSH into the machine.
-
-One curl|bash command turns a fresh VM you administer — any cloud
-Debian instance you can ssh into — into a running
-deployment of a published ref of this repo. Ssh in and run:
+You must get SSH into the machine. Run this:
 
 ```bash
+# copy the space before args as well
+ args=(
+  --base-url https://your.domain
+  --first-name Jane
+  --last-name Doe
+  --email jane@example.com
+  --pi-provider zai
+  # --pi-key <key>
+  # --google-key 1234567890-abc123.apps.googleusercontent.com
+  # --google-secret GOCSPX-…
+  # --release v1
+  # --branch main
+)
 curl -fsSL https://raw.githubusercontent.com/aitchnyu/agent-beta/main/deploy/install.sh \
-  | sudo bash -s -- --base-url https://your.domain
+  | sudo bash -s -- "${args[@]}"
 ```
 
-- **`--base-url`** — the public origin, `https://host[:port]` . Omitted → loopback-only (the local test mode
-  below). The first-run setup can set it later, on its screen.
-- **`--release <tag>` / `--branch <name>`** — tag/branch; the
-  default is the latest published tag (`main` when none exist).
+`sudo` writes the whole command line, key and secret included, to the
+journal, and other users can read it in `ps` while the install runs. To
+leave no such trace, become root first (`sudo -i`) and run the command as
+root, without `sudo`.
 
+The arguments are:
+
+Always needed: `--base-url`. A terminal run also needs the superuser's
+three flags and `--pi-provider`; everything else is optional.
+
+- **`--base-url`** — the site's origin, with `https://`: a domain,
+  a subdomain, or `https://localhost:8443` for local. DNS must already point at the VM.
+- **First superuser**
+  - `--first-name`
+  - `--last-name`
+  - `--email`
+- **Pi** — the agent
+  - `--pi-provider` — the provider, as pi names it (`zai`, `openai-codex`, …).
+  - `--pi-key` — Some providers provide API keys.
+  - Others like OpenAI Codex start an OAuth workflow where you have to login to their app in a browser
+- **Google login** — see [Google OAuth (social login)](#google-oauth-social-login)
+  - `--google-key` — the OAuth client key.
+  - `--google-secret` — its secret
+  - Give both or neither.
+- **Non-default releases**
+  - `--release <tag>` - published tag
+  - `--branch <name>` 
+  - the two are mutually exclusive
+  - the default is the latest published tag (`main` when none exist).
 The installer runs the full provision (`deploy/inside-vm.sh`, all phases)
 and then runs a few self-tests.
 
-The installer finishes in the ssh session you opened — running the
-first-run setup once, then landing you at the machine's prompt as debian.
-The site is **https://your.domain/**. The setup is one command,
-`desmosetup`, run once:
+The installer finishes in the ssh session you opened, still on your terminal. The post-install script runs - see [The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup):
 
-- one screen for the domain, the first superuser, Google sign-in and the
-  agent's provider;
-- then the terminal steps and a report carrying the links — see
-  [First-run setup (`desmosetup`)](#first-run-setup-desmosetup).
+- the first superuser and Google, then a report: the links, and for pi
+  whether it answered the test prompt;
+- pi's key is stored and tested for you; a failed test prints the
+  commands that fix it.
+
+You land at the machine's prompt as debian.
 
 The login link signs you in once, then expires. A second superuser later, by
 hand — from `/srv/desmo/main`, where `./run` lives (no email/password
@@ -54,6 +84,100 @@ The agent surface is the `pi` TUI (run as the user you ssh in as).
 Providers and models change inside pi later (`/login`, `/model`); Google
 by hand — see [Google OAuth (social login)](#google-oauth-social-login).
 
+### The end of the install (`desmosetup`)
+
+`desmosetup` runs once, at the end of the interactive install. It is the
+only run: nothing in it asks what the machine already holds, and no
+message names the command again. Everything came on the installer's
+command line — the site's origin, the first superuser, Google, pi's
+provider and, for a provider that takes one, its key. The one thing done
+by hand is an account sign-in.
+
+1. **Superuser** — created from `--first-name`, `--last-name` and
+   `--email`, then its 24-hour link is minted.
+2. **Google** — `--google-key` and `--google-secret` are stored when both
+   were given; see [Google OAuth (social login)](#google-oauth-social-login).
+3. **pi gets its credential, then answers a test prompt.**
+   - A key provider (`zai`, …) takes `--pi-key`: the first run writes
+     it into pi's own credentials file, `~/.pi/agent/auth.json`, as
+     `pi auth login <provider> --api-key` would have.
+   - A provider with an account login (`openai-codex`, …) runs
+     `pi auth login <provider> --no-browser` on your terminal: pi prints
+     a link and a code for a browser on any machine, and waits.
+     ctrl+c leaves it; the report still prints.
+
+   Then the test prompt, `pi --print 'Reply with just: ok' --no-session`,
+   runs once, and only its exit code is read.
+   - Green `Test: Passed`: pi answered the test prompt; nothing more to
+     run.
+   - Red `Test: Failed — …`: the result, then the two commands to run, in
+     order, each under its own heading: `Sign in:`, then `Test again:`.
+     For a key provider pi asks for the key itself: `--api-key` takes no
+     value, and it does not appear on screen as you paste it.
+   - A reason in brackets when pi could not run at all, or the key was
+     given for a provider that takes none.
+   - The test runs with the model pi has selected, and `--no-session`
+     keeps it out of pi's session list. pi picks its own model; nothing
+     about models is saved. For Z.AI that is `glm-5.3` at `high` today:
+     pi's own default, which lags its catalog. Its footer shows the
+     model.
+   - pi asks about analytics at its first start, since nothing has
+     answered for it; answer it there, once.
+
+4. **The report** — three sections, commands and links only, on your
+   terminal:
+
+   ```text
+   Login
+     Login link for Jane Doe: https://your.domain/login-with-secret/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_/
+     Homepage link: https://your.domain
+
+   Google
+     Google login is set
+       Authorized redirect URL: https://your.domain/accounts/google/login/callback/
+
+   Pi
+     Test: Passed — pi answered the test prompt
+   ```
+
+   In a real terminal the headings are bold, the login link and the
+   redirect URL are green, and the test's result is green or red. Under
+   `Pi`, `Test:` is the test prompt's result. A failed test prints the
+   result first, then the two commands that fix it, each under its own
+   heading and highlighted:
+
+   ```text
+   Pi
+     Test: Failed — pi could not answer the test prompt
+     Sign in:
+       pi auth login zai --api-key
+       pi asks for the key: paste it, then press Enter. The key does not appear on screen as you paste it — that is normal.
+     Test again:
+       pi --print 'Reply with just: ok' --no-session
+   ```
+
+   Google left empty prints its by-hand line instead, `Google login not
+   set. You may run …`.
+
+You land at the machine's prompt as debian, in its home. The login
+notice (`The agent is one command away: type pi`) stays silent in that
+first shell alone (`PI_NOTICE=0`): start the agent with `pi`. A nested
+login shell gets the notice again.
+
+- The exit code is 0 whenever the report printed.
+  - A Google login left empty is reported, not raised.
+  - A provider pi does not list is said so in the report, with pi's own
+    providers; no command is named for it.
+  - pi failing its test, or timing out, is a report line, never a crash.
+    A pi that is missing is a traceback: that means a broken provision.
+- A crash in this repo's own code is a bug.
+  - Python prints the traceback, and the exit code is 1.
+  - The installer then shows one banner, naming no command:
+
+```text
+==> first-run setup did not finish — the traceback above says where
+```
+
 ## Local Development
 
 On a local incus container (instance `desmo`, Debian 13, 2 CPUs / 2G memory
@@ -72,11 +196,23 @@ the `debian` operator exists after install; no key setup either way):
 ```bash
 ./localvm provision-blank desmo
 ./localvm shell desmo
-curl -fsSL https://raw.githubusercontent.com/aitchnyu/agent-beta/main/deploy/install.sh | bash -s
+args=(
+  --base-url https://localhost:8443
+  --first-name Jane
+  --last-name Doe
+  --email jane@example.com
+  --pi-provider zai
+  # --pi-key <key>
+  # --google-key 1234567890-abc123.apps.googleusercontent.com
+  # --google-secret GOCSPX-…
+  # --release v1
+  # --branch main
+)
+curl -fsSL https://raw.githubusercontent.com/aitchnyu/agent-beta/main/deploy/install.sh | bash -s -- "${args[@]}"
 ```
 
-The install streams its phases, runs the first-run setup (once,
-automatically), and ends logged in as the operator:
+The install streams its phases, runs the first run (once, automatically),
+and ends logged in as debian:
 
 ```console
 [07:41:10] ==> self-tests
@@ -84,33 +220,31 @@ automatically), and ends logged in as the operator:
     HTTPS smoke ok (https://localhost/)
 ==> Desmo is provisioned on desmo          (green, bold)
 [07:41:12] ==> first-run setup
-…(the desmosetup screen, then the terminal steps and the report)…
-
-The agent is one command away: type pi
+…(the report: Login, Google, Pi)…
 
 debian@desmo:~$
 ```
 
-The first run is one command — `desmosetup`, also runnable by hand. It
-shows one screen, runs the terminal steps, then prints a report; both
-are in [First-run setup (`desmosetup`)](#first-run-setup-desmosetup).
-On the VM it is on debian's PATH; `./run` below needs `/srv/desmo/main`.
+The first run is one command — `desmosetup`, which the installer starts
+with its flags: the first superuser, Google and pi's key. A sign-in
+provider's login runs on the terminal; then the test prompt is tried.
+All of it is in
+[The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup). On the VM
+it is on debian's PATH; `./run` below needs `/srv/desmo/main`.
 
-What it sets, with the by-hand equivalent of each:
+What the install sets, with the by-hand equivalent of each:
 
-1. **Domain** — a typed domain name runs the provisioner's `set-domain`
-   step after the screen: it rewrites the origin in the credentials env,
-   re-renders the caddy site, and restarts granian, huey and caddy. By
-   hand:
+1. **Origin** — `--base-url` is the site's origin, baked in by the
+    provisioner. To change it later, by hand:
 
     ```bash
     cd /srv/desmo/main
     sudo bash deploy/inside-vm.sh set-domain https://your.domain
     ```
 
-2. **First superuser** — the screen's three fields create the first
-    superuser when none exists, and the report prints its one-time login
-    link (24h). By hand:
+2. **First superuser** — the installer's `--first-name`, `--last-name`
+    and `--email` create the first superuser when none exists, and the
+    report prints its one-time login link (24h). By hand:
 
     ```bash
     cd /srv/desmo/main
@@ -118,17 +252,20 @@ What it sets, with the by-hand equivalent of each:
     ./run djangomanage makeloginlink jane@example.com --minutes 1440
     ```
 
-3. **Google OAuth** — the screen's Google key and secret are stored.
-   By hand:
+3. **Google OAuth** — the installer's `--google-key` and
+    `--google-secret` are stored. By hand:
 
     ```bash
     cd /srv/desmo/main && ./run djangomanage addoauth google <client_id> <client_secret>
     ```
 
-4. **AI provider** — the screen's API key is saved in pi's own file, or
-   pi's own sign-in (`pi auth login <provider> --no-browser`) runs for a
-   provider that only signs in. pi's model list is then fetched — the
-   whole test — and pi picks its own model. The provider list is pi's own
+4. **AI provider** — `--pi-provider` and, for a key provider, `--pi-key`:
+   the first run writes the key into pi's credentials file, or runs an
+   account provider's login on the terminal (`--no-browser` prints a
+   link). Then the test prompt, `pi --print 'Reply with just: ok'
+   --no-session`, decides `Passed` or `Failed`; on a fail the report
+   prints the two commands that fix it.
+   pi picks its own model. The provider list is pi's own
    43 — per-provider options, environment variables, regional endpoints
    and extra config are in pi's
    [Providers documentation](https://docs.pi.dev/latest/providers).
@@ -161,16 +298,18 @@ The container 'desmo' is up — the proxy device is attached. Browse:
 ```
 
 The container ships with the agent unconfigured. `provision-full` runs
-unattended, so it skips the first-run setup: nothing has asked for the
-domain, the first superuser, Google sign-in or pi's provider and model.
-Run it yourself — it is on debian's PATH, so there is nothing to cd into:
+unattended, so it skips the first run: nothing has asked for the first
+superuser, Google or pi's key. Run it yourself, with the installer's
+flags — it is on debian's PATH, so there is nothing to cd into:
 
 ```console
-debian@desmo:~$ desmosetup
+debian@desmo:~$ desmosetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai
 ```
 
-The screen and the report are under
-[First-run setup (`desmosetup`)](#first-run-setup-desmosetup). By hand
+The key from `--pi-key` is stored for pi (a sign-in provider's login
+runs here instead), then the test prompt's result is shown. What it does
+is in
+[The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup). By hand
 inside pi: [Pi setup](#pi-setup-provider-auth--model-one-time).
 
 Everything else — access via the proxy device, secrets, the scratch edit
@@ -210,7 +349,7 @@ To create test users:
   TUI
   edits a throwaway `scratch/` copy of the repo; you review, then
   `deployscratch` checks + deploys to `main/` (server auto-reloads). Start it with
-  `./run pi` — in the container, `./localvm shell desmo` (lands as debian)
+  `./run pi` — in the container, `./localvm shell desmo` (debian)
   then `pi`. See
   [Edit → test → deploy workflow](#edit--test--deploy-workflow).
 - **Async tasks + cron (Huey)** — Redis-backed background tasks and scheduled
@@ -269,8 +408,8 @@ default (loopback-only, no domain) — the published-ref + domain path is
 The operator/agent surface is a shell, not the web — `pi` starts
 the agent TUI. There is nothing to configure: all
 container config is the tracked static template `deploy/template.env` (zero
-operator inputs — editing it is a repo edit). The one value set after
-provision is the site's origin: `desmosetup`'s Domain box rewrites
+operator inputs — editing it is a repo edit). The one value that can be
+set after provision is the site's origin: `set-domain`, by hand, rewrites
 `BASE_URLS` in the installed env.
 
 - **Secrets are generated on the VM at provision time**: `SECRET_KEY` +
@@ -278,10 +417,10 @@ provision is the site's origin: `desmosetup`'s Domain box rewrites
   scalar minted by `deploy/gen-vapid.py`) all inside
   `inside-vm.sh provision`, which REFUSES if generated secrets are
   already installed — provisioning is build-only; re-provisioning a kept
-  VM is unsupported (delete to rebuild). Provider auth lives in pi's own
-  stores, written by `desmosetup`; the startup model is pi's own pick
-  (by hand: `/login`, `/model` + Ctrl+S — see
-  [Pi setup](#pi-setup-provider-auth--model-one-time)).
+   VM is unsupported (delete to rebuild). Provider auth lives in pi's own
+   stores — `--pi-key` is written there, or an account login runs. The
+   startup model is pi's own pick (by hand: `/login`, `/model` + Ctrl+S —
+   see [Pi setup](#pi-setup-provider-auth--model-one-time)).
 - Database names are fixed (`desmo_db`/`desmo_user` from the env values) — one
   app per VM by design.
 
@@ -337,176 +476,20 @@ to apply changes, delete and rebuild (`./localvm backup desmo <message>` first i
 want a rewind point; `./localvm rewind desmo <name>` restores the whole machine).
 
 ```bash
-./localvm delete desmo      # incus delete -f — destructive, no backup step
+./localvm delete desmo      # incus delete -f — destructive, no backup step; one already gone counts as deleted
 ```
 
 The container's `.git` is its own history — copy anything you need off it
 (tar/pg_dump via `incus exec`) before deleting. Plan + as-built:
 `prompts/20261116-incus-migration.md`.
 
-## First-run setup (`desmosetup`)
-
-`desmosetup` runs once, at the end of the interactive install. It is the
-only run: nothing in it asks what the machine already holds, and no
-message names the command again. It is one screen; the terminal steps
-follow once the screen is gone, then the report prints.
-
-Four titled boxes tell the sections apart. They are taller than a small
-terminal: they sit at the top, and the screen scrolls. Filled in, before
-**Next** (80 columns, example values):
-
-```text
- ⭘                                desmosetup
-╭─ Domain ─────────────────────────────────────────────────────────────────────╮
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  your.domain                                                             ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-╭─ First superuser details ────────────────────────────────────────────────────╮
-│ Super user first name:                                                       │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  Jane                                                                    ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-│                                                                              │
-│ Super user last name:                                                        │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  Doe                                                                     ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-│                                                                              │
-│ Super user email:                                                            │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  jane@example.com                                                        ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-╭─ Google login (can skip) ────────────────────────────────────────────────────╮
-│ Google key:                                                                  │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  1234567890-abc123.apps.googleusercontent.com                            ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-│                                                                              │
-│ Google secret:                                                               │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  •••••••••••••••••••••••••••••••••••••                                   ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-╭─ Pi provider ────────────────────────────────────────────────────────────────╮
-│ Pi provider:                                                                 │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  zai                                                                  ▼  ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-│                                                                              │
-│ API key:                                                                     │
-│ ▊▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▎ │
-│ ▊  •••••••••••••••••••                                                     ▎ │
-│ ▊▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▎ │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
- ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
-       Next
- ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-
- Fill the fields, then press Next
-```
-
-- **Domain** — required, with no suggestion: type a domain, a subdomain,
-  or `https://localhost:8443` literally for a local install.
-- **First superuser details** — the three fields are required.
-  - The account they name is created; nothing is looked up first.
-- **Google login (can skip)**
-  - Both fields empty means Google login is not set.
-  - Both given stores them — see
-    [Google OAuth (social login)](#google-oauth-social-login).
-- **Pi provider** — the dropdown pi's registry fills.
-  - A provider that takes a key shows the **API key** field, masked.
-  - A provider that only signs in hands the terminal to pi's own
-    sign-in at once; the screen comes back when pi is done.
-- **Next** is refused while
-  - the domain is empty, or is neither a domain, a subdomain, nor
-    `https://localhost:8443`;
-  - a name, the email or the provider is missing;
-  - Google has only one of its two fields;
-  - the provider takes a key and the key is empty.
-- A refused field gets its message under the input, and a toast at the
-  bottom lists every refused field with its message; the view goes to the
-  first one. The status line names them too.
-- No key leaves the screen: ctrl+q and ctrl+c do nothing. **Next** is the
-  only way on.
-
-### On the terminal, after the screen
-
-1. **Domain** — set when it differs from the one in effect: the
-   provisioner's `set-domain` step rewrites the origin, renders the caddy
-   site again, restarts granian and huey, and reloads caddy.
-2. **Superuser** — created from the typed details, then its 24-hour link
-   is minted.
-3. **Google** — the key and secret are stored when both were given.
-4. **Pi** — the key typed on the screen is saved in pi's own credential
-   file. A provider that only signs in signed in on the screen already.
-5. **Model** — pi's model list is the whole test: `pi --list-models`
-   lists a provider's rows only when its credential is usable.
-   - pi picks its own model; the setup saves nothing about models.
-   - For Z.AI that is `glm-5.3` at `high` today: pi's own default, which
-     lags its catalog. Its footer shows the model.
-   - The same step records the analytics opt-out, so pi's first run
-     never asks about it.
-
-Ctrl+C cancels pi's prompt alone while its link or code is asked for:
-pi's other calls run off the terminal. The installer starts the command
-through sudo for that reason: su kills the whole session on ctrl+c, sudo
-leaves the command standing.
-
-### The report
-
-Everything set (in a real terminal, the headings are bold and the login
-link and the redirect URL are coloured):
-
-```text
-Login stuff
-  Login link for Jane Doe: https://your.domain/login-with-secret/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_/
-  Homepage link: https://your.domain
-
-Google stuff
-  Google login is set
-    Authorized redirect URL: https://your.domain/accounts/google/login/callback/
-
-Pi
-  Pi is enabled with zai. Just run `pi`
-```
-
-Google left empty and pi's model list empty — each is a report part,
-never a crash (the two by-hand lines are coloured):
-
-```text
-Login stuff
-  Login link for Jane Doe: https://your.domain/login-with-secret/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_/
-  Homepage link: https://your.domain
-
-Google stuff
-  Google login not set. You may run `cd /srv/desmo/main && ./run djangomanage addoauth google <client_id> <secret>`
-
-Pi
-  Pi configuration failed. You should run `pi auth login openai-codex --no-browser`. Then run `pi`
-    pi lists no model for openai-codex — the credential may be missing or wrong
-```
-
-- The exit code is 0 whenever the report printed.
-  - A Google login left empty or a failed pi login is reported, not
-    raised.
-- A crash in this repo's own code is a bug.
-  - Textual or Python prints the traceback, and the exit code is 1.
-  - The installer then shows one banner, naming no command:
-
-```text
-==> first-run setup did not finish — the traceback above says where
-```
-
 ## Pi setup: provider auth + model (one-time)
 
-`desmosetup` does it — see
-[First-run setup (`desmosetup`)](#first-run-setup-desmosetup).
+The install stores `--pi-key` for pi (or runs an account sign-in) and
+tries the test prompt; the report states the result and the command to
+fix it — see
+[The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup).
+These are the same steps by hand.
 
 1. **Get an API key** from a supported provider — Z.AI is the first
    provider this template supports. In the
@@ -516,14 +499,17 @@ Pi
 
     ![Z.AI API keys console — Add API Key](docs/screenshots/pi/zai-api-keys.png)
 
-2. **Paste it** into the API key field after choosing Z.AI on the
-   `desmosetup` screen, then press **Next**. A provider that only signs
-   in launches pi's own login instead.
+2. **Sign in** — run `pi auth login zai --api-key`: pi asks for the key,
+   you paste it. The report's sign-in command, shown when the install's
+   test fails, is this same command. A provider that only signs in gets
+   `pi auth login <provider> --no-browser` instead: pi prints a link.
 
-3. **Model** — pi's model list is fetched, and the report ends with
-   "Pi is enabled with zai. Just run `pi`". pi then picks its own model:
-   for Z.AI `glm-5.3` at `high` today. To choose another one, do it
-   inside pi — the steps are below.
+3. **Check** — the test prompt,
+   `pi --print 'Reply with just: ok' --no-session`: pi answers `ok` only
+   once its credential is usable. The install already ran it once and
+   printed `Passed` or `Failed`. pi picks its own model: for Z.AI
+   `glm-5.3` at `high` today. To choose another one, do it inside pi —
+   the steps are below.
 
 ### By hand, inside pi
 
@@ -571,19 +557,19 @@ background setup agent runs.
 
 ## Google OAuth (social login)
 
-On the machine, `desmosetup` stores the credentials: fill **Google
-key** and **Google secret** on its screen (see
-[First-run setup](#first-run-setup-desmosetup)). The report then prints
-the redirect URI to register:
+On the machine, the installer stores the credentials: `--google-key` and
+`--google-secret` (see
+[Install on your VM](#install-on-your-vm-production)). The client must
+exist first, so register its redirect URI when you create it; the report
+then repeats it:
 
 ```text
 Google login is set
      Authorized redirect URL: https://your.domain/accounts/google/login/callback/
 ```
 
-Register that redirect URI on the Google app. Both fields left empty
-means Google sign-in is not set, and the report names the by-hand
-command below:
+Both flags left off means Google sign-in is not set, and the report names
+the by-hand command below:
 
 ```text
 Google login not set. You may run `cd /srv/desmo/main && ./run djangomanage addoauth google <client_id> <secret>`
@@ -874,8 +860,8 @@ fan-out as its own task — push-service HTTP never runs inline in a request.
 
 App/dev via the `run` script (test suites + agent on the dev machine; the
 web app itself runs only on the VM/container): `init`,
-`pi`, the first-run commands — `desmosetup` (domain, first superuser,
-Google login, pi provider: one screen, then a report) and
+`pi`, the first-run commands — `desmosetup` (first superuser, Google
+login and a report of the commands that follow) and
 `desmosuperuserloginlink` (a fresh login link) — `test`,
 `typecheck`, `lintfix`, `playwrighttest`, `screenshots`, `checkframework1`,
 `checkframework2`, `checkmarkdownd2`, `createscratch`, `checkscratch`,
@@ -1017,8 +1003,8 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 │   ├── pi                         the agent launcher (baked from deploy/pi.sh —
 │   │                               pure delegation to ./run pi; shadows npm's pi)
 │   ├── desmosetup,               the first-run commands (installed from deploy/*.sh,
-│   │   desmosuperuserloginlink   same delegation: one screen for the domain, superuser,
-│   │                             Google, pi + a report; a fresh login link)
+│   │   desmosuperuserloginlink   same delegation: the first superuser and Google from the
+│   │                             installer's flags, and the report; a fresh login link)
 │   ├── uv, uvx                    system-wide uv (python envs, on every user's PATH)
 │   ├── pgbackrest                 DB backup tool (apt; plain-file repo)
 │   └── fd                         symlink → fdfind (Debian's binary name)
