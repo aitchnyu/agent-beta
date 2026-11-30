@@ -1,6 +1,6 @@
 """The env-file contract tests (see the templates' MAINTAIN-CONSISTENCY note).
 
-.env.example (dev) and deploy/template.env (VM) must carry the same KEY set
+.env.example (dev) and deploy/template.env.txt (VM) must carry the same KEY set
 — active or commented — and the VM template's assignment lines must stay
 bare (systemd EnvironmentFile parses them literally).
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parent.parent.parent
 _DEV_TEMPLATE = _REPO / ".env.example"
-_VM_TEMPLATE = _REPO / "deploy" / "template.env"
+_VM_TEMPLATE = _REPO / "deploy" / "template.env.txt"
 
 # KEY= at line start, optionally commented — the contract counts both.
 _KEY_LINE = re.compile(r"^#?\s*([A-Z][A-Z0-9_]*)=")
@@ -70,5 +70,5 @@ class EnvParityTests(unittest.TestCase):
             if assignment.match(line) and " #" in line
         ]
         self.assertEqual(
-            offenders, [], "template.env assignment lines must carry no inline comments"
+            offenders, [], "template.env.txt assignment lines must carry no inline comments"
         )

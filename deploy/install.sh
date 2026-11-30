@@ -28,7 +28,7 @@
 #     | sudo bash -s -- "${args[@]}"
 #
 # User inputs (two are secrets, the pi key and Google's pair; the rest is
-# the tracked deploy/template.env):
+# the tracked deploy/template.env.txt):
 #   --base-url  url    the public origin, https://host[:port]; DNS must
 #                      already point at the VM.
 #   --first-name, --last-name, --email   the first superuser; a terminal

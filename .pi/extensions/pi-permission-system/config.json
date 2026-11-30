@@ -17,10 +17,8 @@
       "*": "allow",
       ".env": "ask",
       "*.env": "ask",
-      "*.env.*": "ask",
-      "*.env.example": "allow",
-      "deploy/template.env": "allow",
-      "*/deploy/template.env": "allow"
+      ".env.vm": "ask",
+      ".env.local": "ask"
     },
     "write": {
       "*": "ask",

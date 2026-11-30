@@ -8,13 +8,13 @@ User=desmo
 Group=desmo
 WorkingDirectory=/srv/desmo/main
 
-# Worker count baked at build time from deploy/template.env (HUEY_WORKERS).
+# Worker count baked at build time from deploy/template.env.txt (HUEY_WORKERS).
 # uv --no-sync execs the venv python; UV_NO_CACHE — ProtectHome blocks the
 # cache dir.
 Environment=UV_NO_CACHE=1
 ExecStart=/usr/local/bin/uv run --no-sync python manage.py run_huey -w @HUEY_WORKERS@
 
-# The single shared env file (the tracked deploy/template.env staged by
+# The single shared env file (the tracked deploy/template.env.txt staged by
 # provisioning).
 EnvironmentFile=/etc/credentials/desmo/.env.vm
 

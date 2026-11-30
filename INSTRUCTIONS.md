@@ -13,7 +13,7 @@ obligations, permissions, or prohibitions.
 ## Environment files
 Dev env config lives in root `.env` (gitignored), copied from `.env.example`.
 The test VM has NO operator env file: its whole config is the tracked static
-`deploy/template.env`, which `inside-vm.sh provision` validates, installs
+`deploy/template.env.txt`, which `inside-vm.sh provision` validates, installs
 to `/etc/credentials/desmo/.env.vm`, and extends with the three minted
 machine secrets. The machine secrets are never hand-filled: on the VM,
 `SECRET_KEY` / `DB_PASSWORD` / `VAPID_PRIVATE_KEY` are all generated at

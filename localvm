@@ -23,7 +23,7 @@
 #   --no-forward   skip attaching the https proxy device (instance-local
 #                  use only — e.g. the gate's `volatile-test-machine`).
 #   Both paths run the same provisioner — deploy/inside-vm.sh provision,
-#   ONE exec, phase-banner'd; config is the tracked deploy/template.env.
+#   ONE exec, phase-banner'd; config is the tracked deploy/template.env.txt.
 #   The default forward: host https://localhost:8443 → container :443
 #   (Caddy's loopback origin, internal CA).
 # ./localvm provision-blank <inst> [--release N] [--no-forward]

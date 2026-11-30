@@ -407,7 +407,7 @@ default (loopback-only, no domain) — the published-ref + domain path is
 [Install on your VM (production)](#install-on-your-vm-production).
 The operator/agent surface is a shell, not the web — `pi` starts
 the agent TUI. There is nothing to configure: all
-container config is the tracked static template `deploy/template.env` (zero
+container config is the tracked static template `deploy/template.env.txt` (zero
 operator inputs — editing it is a repo edit). The one value that can be
 set after provision is the site's origin: `set-domain`, by hand, rewrites
 `BASE_URLS` in the installed env.
@@ -469,7 +469,7 @@ diffs take a lint/build + d2-check fast path). Before the first
 [Pi setup](#pi-setup-provider-auth--model-one-time). The env on the
 container is a single file all services share
 (`/etc/credentials/desmo/.env.vm`, staged from the tracked
-`deploy/template.env` + the minted machine secrets).
+`deploy/template.env.txt` + the minted machine secrets).
 
 Provisioning is **build-or-destroy**: it refuses when the container exists —
 to apply changes, delete and rebuild (`./localvm backup desmo <message>` first if you
@@ -983,7 +983,7 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 /                              the test VM — everything provisioning creates/touches
 ├── etc/
 │   ├── credentials/desmo/.env.vm   THE env file — every unit + ./run source it
-│   │                               (the tracked deploy/template.env + minted
+│   │                               (the tracked deploy/template.env.txt + minted
 │   │                               secrets; root:desmo 640)
 │   ├── systemd/system/
 │   │   ├── desmo_granian.service   web server (ASGI via uv, User=desmo)

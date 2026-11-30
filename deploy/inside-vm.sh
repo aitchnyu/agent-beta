@@ -22,7 +22,7 @@
 #                        its deploy/ carries the static env template and
 #                        the render templates (the gate battery lives in ops/)
 #
-# All config is the TRACKED deploy/template.env — zero operator inputs:
+# All config is the TRACKED deploy/template.env.txt — zero operator inputs:
 # - BASE_URL (exported by deploy/install.sh, the curl|bash entry)
 #   overrides the template's BASE_URLS value — plain env-over-file,
 #   honored in phases 0 (validation + derivation), 1 (ufw), 3 (installed
@@ -139,9 +139,9 @@ provision() {
   # Probe the static template straight out of the tarball — no extraction,
   # no mutation; a bad template refuses before anything runs. The SAME
   # probed file becomes the credentials env in phase 3.
-  template=/tmp/template.env
-  if ! tar -xzOf /tmp/desmo-seed.tgz deploy/template.env > "$template" 2>/dev/null; then
-    echo "REFUSING: deploy/template.env missing from the seed tarball." >&2
+  template=/tmp/template.env.txt
+  if ! tar -xzOf /tmp/desmo-seed.tgz deploy/template.env.txt > "$template" 2>/dev/null; then
+    echo "REFUSING: deploy/template.env.txt missing from the seed tarball." >&2
     exit 1
   fi
 
@@ -154,20 +154,20 @@ provision() {
   granian_threads="$(_envval GRANIAN_THREADS "$template")"
   huey_workers="$(_envval HUEY_WORKERS "$template")"
   if [ -z "$granian_workers" ] || [ -z "$granian_threads" ] || [ -z "$huey_workers" ]; then
-    echo "REFUSING: GRANIAN_WORKERS/GRANIAN_THREADS/HUEY_WORKERS must be set explicitly in deploy/template.env (huey needs at least 1 worker)." >&2
+    echo "REFUSING: GRANIAN_WORKERS/GRANIAN_THREADS/HUEY_WORKERS must be set explicitly in deploy/template.env.txt (huey needs at least 1 worker)." >&2
     exit 1
   fi
   local knob
   for knob in "$granian_workers" "$granian_threads" "$huey_workers"; do
     if [[ ! "$knob" =~ ^[0-9]+$ ]]; then
-      echo "REFUSING: worker knobs must be non-negative integers in deploy/template.env (got: '$knob')." >&2
+      echo "REFUSING: worker knobs must be non-negative integers in deploy/template.env.txt (got: '$knob')." >&2
       exit 1
     fi
   done
   # Huey always runs — 0 workers is not a valid deployment (periodic tasks
   # like the daily pick would silently never run).
   if [ "$huey_workers" -lt 1 ]; then
-    echo "REFUSING: HUEY_WORKERS must be at least 1 in deploy/template.env (got: $huey_workers)." >&2
+    echo "REFUSING: HUEY_WORKERS must be at least 1 in deploy/template.env.txt (got: $huey_workers)." >&2
     exit 1
   fi
   # BASE_URLS — the origin(s) behind ALLOWED_HOSTS, the CSRF origins,
@@ -180,7 +180,7 @@ provision() {
     base_url="$(_envval BASE_URLS "$template")"
   fi
   if [ -z "$base_url" ]; then
-    echo "REFUSING: BASE_URLS must be set in deploy/template.env (the app's origin)." >&2
+    echo "REFUSING: BASE_URLS must be set in deploy/template.env.txt (the app's origin)." >&2
     exit 1
   fi
   if [[ ! "$base_url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]]; then
@@ -209,7 +209,7 @@ provision() {
               -e 'VAPID_PRIVATE_KEY="@VAPID_PRIVATE_KEY@"' \
     || true)"
   if [ -n "$secrets_bad" ]; then
-    echo "REFUSING: the three machine secrets in deploy/template.env must ship as their @NAME@ placeholders (provision fills them); fix these lines:" >&2
+    echo "REFUSING: the three machine secrets in deploy/template.env.txt must ship as their @NAME@ placeholders (provision fills them); fix these lines:" >&2
     printf '%s\n' "$secrets_bad" | sed -E 's/=.*/=<not-the-placeholder>/' >&2
     exit 1
   fi
@@ -617,10 +617,10 @@ SQL
 
   # /tmp leftovers — the payload + the phase-0 probe:
   # - desmo-seed.tgz   the repo snapshot tarball
-  # - template.env  the probe (config-only, but /tmp is world-readable)
+  # - template.env.txt the probe (config-only, but /tmp is world-readable)
   # - inside-vm.sh     THIS script — open fds survive unlink (bash holds the
   #                    fd; only systemctl calls follow in phase 11)
-  rm -f /tmp/desmo-seed.tgz /tmp/template.env /tmp/inside-vm.sh
+  rm -f /tmp/desmo-seed.tgz /tmp/template.env.txt /tmp/inside-vm.sh
 
   # ── Phase 11/11: start services ────────────────────────────────────────
   _banner "==> [11/11] start services"

@@ -17,7 +17,7 @@ ExecStart=/usr/local/bin/uv run --no-sync granian --interface asgi --no-ws \
   --workers @GRANIAN_WORKERS@ --blocking-threads @GRANIAN_THREADS@ \
   djangoproject.asgi:application
 
-# The single shared env file (the tracked deploy/template.env staged by
+# The single shared env file (the tracked deploy/template.env.txt staged by
 # provisioning + minted secrets; REDIS_URL, URL keys). Root-owned,
 # desmo-group-readable — units read it, the app itself holds all these
 # values at runtime anyway.
