@@ -14,7 +14,7 @@ obligations, permissions, or prohibitions.
 Dev env config lives in root `.env` (gitignored), copied from `.env.example`.
 The test VM has NO operator env file: its whole config is the tracked static
 `deploy/template.env.txt`, which `inside-vm.sh provision` validates, installs
-to `/etc/credentials/desmo/.env.vm`, and extends with the three minted
+to `/etc/credentials/ribbeans/.env.vm`, and extends with the three minted
 machine secrets. The machine secrets are never hand-filled: on the VM,
 `SECRET_KEY` / `DB_PASSWORD` / `VAPID_PRIVATE_KEY` are all generated at
 provision time (`SECRET_KEY`/`DB_PASSWORD` via openssl; `VAPID_PRIVATE_KEY`
@@ -60,7 +60,7 @@ function lives depends on its role:
   command names its instance (`volatile-test-machine` = checkframework2's
   disposable one) —
   the HOST driver (`./localvm provision-full <inst>|provision-blank|delete|shell|…`)
-  and `runasdesmo <inst> <cmd…>`, the run-as-desmo hop.
+  and `runasribbeans <inst> <cmd…>`, the run-as-ribbeans hop.
 - `deploy/install.sh` — the production entry: curl|bash'd as root inside a
   fresh VM; checks the operator's flags, builds the payload from a
   published git ref, execs the provisioner, then starts the first run
@@ -75,8 +75,8 @@ function lives depends on its role:
 **Wrong** — inline `bash -c` string blob (nested `python -c` grows a `\"`
 per level, no editor support):
 ```bash
-incus exec desmo -- sudo bash -c \
-  "systemctl is-active desmo_granian.service desmo_huey.service && curl -fsSk -o /dev/null https://localhost/ && journalctl -u desmo_huey.service -n 5"
+incus exec ribbeans -- sudo bash -c \
+  "systemctl is-active ribbeans_granian.service ribbeans_huey.service && curl -fsSk -o /dev/null https://localhost/ && journalctl -u ribbeans_huey.service -n 5"
 ```
 
 **Right** — the body lives in the matched guest-side script; call sites are
@@ -85,13 +85,13 @@ one-liners:
 # deploy/inside-vm.sh — a repo edit lands the function there (ordinary shell,
 # lintable, reusable; fake-smoke-app is illustrative):
 fake-smoke-app() {
-  systemctl is-active desmo_granian.service desmo_huey.service
+  systemctl is-active ribbeans_granian.service ribbeans_huey.service
   curl -fsSk -o /dev/null https://localhost/
-  journalctl -u desmo_huey.service -n 5
+  journalctl -u ribbeans_huey.service -n 5
 }
 
 # …and every call site becomes:
-incus exec desmo -- sudo bash /srv/desmo/main/deploy/inside-vm.sh fake-smoke-app
+incus exec ribbeans -- sudo bash /srv/ribbeans/main/deploy/inside-vm.sh fake-smoke-app
 ```
 
 (The Python gate modules follow the same shape: step functions in
@@ -99,15 +99,15 @@ incus exec desmo -- sudo bash /srv/desmo/main/deploy/inside-vm.sh fake-smoke-app
 
 **Wrong** — re-typing the env/cwd/PATH dance for every app command:
 ```bash
-incus exec desmo -- sudo -u desmo -H bash -c \
-  'set -a; . /etc/credentials/desmo/.env.vm; set +a; cd /srv/desmo/main; ./run djangomanage makeloginlink <email>'
+incus exec ribbeans -- sudo -u ribbeans -H bash -c \
+  'set -a; . /etc/credentials/ribbeans/.env.vm; set +a; cd /srv/ribbeans/main; ./run djangomanage makeloginlink <email>'
 ```
 
-**Right** — one command as the desmo user goes through `localvm`'s
-`runasdesmo` wrapper (env sourced, repo cwd — the dance lives in the
+**Right** — one command as the ribbeans user goes through `localvm`'s
+`runasribbeans` wrapper (env sourced, repo cwd — the dance lives in the
 wrapper, not at the call site):
 ```bash
-./localvm runasdesmo desmo ./run djangomanage makeloginlink <email>
+./localvm runasribbeans ribbeans ./run djangomanage makeloginlink <email>
 ```
 
 **Right** — a whole guest-side job (decisions included) lives in one
@@ -115,21 +115,21 @@ script; the host call site is a one-liner with zero host-side probing:
 ```bash
 # inside-vm.sh playwright-prereqs: platform table, override keys, headless shell,
 # system libs, a launch check:
-incus exec desmo -- sudo bash /srv/desmo/main/deploy/inside-vm.sh playwright-prereqs
+incus exec ribbeans -- sudo bash /srv/ribbeans/main/deploy/inside-vm.sh playwright-prereqs
 ```
 
 **Wrong** — unreadable: three operators deep (`-n`, `||`, a grouped
 `{ …; }`) before you know what happens when it's empty:
 ```bash
-[ -n "$release_deb" ] || { echo "REFUSING: no pg-hardstorage .deb in the latest release" >&2; exit 1; }
+[ -n "$full_backup" ] || { echo "REFUSING: no full backup in the ribbeans stanza yet" >&2; exit 1; }
 ```
 
 **Right** — the positive multi-line guard reads top-to-bottom: empty →
 refuse → stop. Applies to every hard-fail check in `run`/
 `localvm`/`deploy/*.sh`:
 ```bash
-if [ -z "$release_deb" ]; then
-  echo "REFUSING: no pg-hardstorage .deb in the latest release" >&2
+if [ -z "$full_backup" ]; then
+  echo "REFUSING: no full backup in the ribbeans stanza yet" >&2
   exit 1
 fi
 ```
@@ -137,16 +137,18 @@ fi
 **Wrong** — cramming several params onto a continuation line (which flag
 sits where? diffs and reviews read per line):
 ```bash
-runasdesmo <inst> pg_hardstorage init --yes --deployment desmo \
-  --pg-connection "$dsn" --repo file:///srv/desmo/main/dbbackups
+incus exec ribbeans -- sudo -u postgres pgbackrest --stanza=ribbeans --set=2026-10-02-000010F \
+  --type=immediate --target-action=promote restore
 ```
 
 **Right** — if a command must split, one param per line:
 ```bash
-runasdesmo <inst> pg_hardstorage init --yes \
-  --deployment desmo \
-  --pg-connection "$dsn" \
-  --repo file:///srv/desmo/main/dbbackups
+incus exec ribbeans -- sudo -u postgres pgbackrest \
+  --stanza=ribbeans \
+  --set=2026-10-02-000010F \
+  --type=immediate \
+  --target-action=promote \
+  restore
 ```
 
 **Wrong** — three statements semicolon-chained on one line: the loop's
@@ -171,7 +173,7 @@ done
 
 Two lines or fewer may stay inline at the call site. Functions run under
 `set -euo pipefail` — the function's exit code is the incus call's
-exit code, which call sites gate on (`if ! incus exec desmo -- … agent-browsers; then …`).
+exit code, which call sites gate on (`if ! incus exec ribbeans -- … agent-browsers; then …`).
 
 ## aihere
 If I mention `aihere`, grep for `aihere` in whole codebase except `.idea`, copy all of them into some todo list. They may not be comments — a marker can sit on any line of any file (code, strings, docs); treat the line it's on (plus its surroundings) as the instruction. The comments are instructions to modify the codebase. If you have lines with aihere in context and I mention aihere again, look at the new instances. Never remove the comments before addressing them. If you are not implementing them, write them down in existing md file.

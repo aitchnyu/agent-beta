@@ -46,7 +46,7 @@
 #
 # After the provision's phases: basic self-tests (units active + one
 # HTTPS smoke on the site root), then — interactive terminals only —
-# the first run (desmosetup: the first superuser, Google and the report
+# the first run (ribbeanssetup: the first superuser, Google and the report
 # of the commands that follow) and a login shell as debian. A run
 # without a terminal (localvm provision-full) provisions and stops.
 # The full in-VM battery stays a local-test follow-up
@@ -70,7 +70,7 @@ _banner() { echo "[$(date +%T)] $*"; }
 # printout derives the curl line from this line
 # (MAINTAIN-CONSISTENCY vm-payload).
 repo_url="https://github.com/aitchnyu/agent-beta.git"
-clone_dir=/tmp/desmo-install
+clone_dir=/tmp/ribbeans-install
 
 {
 usage() {
@@ -102,7 +102,7 @@ as_debian() {
 # check_args — every argument check, and the first thing the installer
 # does: a refusal exits before the machine changes. Sets the flag
 # variables (base_url … google_secret) for the rest of the script. The
-# shapes desmosetup checks too (ops/setup.py); ops/tests/test_install.py
+# shapes ribbeanssetup checks too (ops/setup.py); ops/tests/test_install.py
 # drives it through --check-args and keeps the two in step.
 check_args() { # "$@": the installer's flags
   base_url="" branch="" release="" first="" last="" email="" pi_provider="" pi_key="" google_key="" google_secret=""
@@ -178,7 +178,7 @@ if [ "$(id -u)" -ne 0 ]; then
   echo "REFUSING: run as root (curl … | sudo bash -s -- …)." >&2
   exit 1
 fi
-# Fresh-VM-only: the provisioner's own phase-0 guard (a /srv/desmo that
+# Fresh-VM-only: the provisioner's own phase-0 guard (a /srv/ribbeans that
 # already exists) refuses a re-provision BEFORE anything mutates —
 # no duplicate check here.
 export DEBIAN_FRONTEND=noninteractive
@@ -216,7 +216,7 @@ umask 022
 rm -rf "$clone_dir"
 git clone --depth 1 --branch "$ref" "$repo_url" "$clone_dir"
 _banner "==> seed tarball (tracked files, from the clone)"
-(cd "$clone_dir" && git ls-files -z) | tar czf /tmp/desmo-seed.tgz -C "$clone_dir" --null -T -
+(cd "$clone_dir" && git ls-files -z) | tar czf /tmp/ribbeans-seed.tgz -C "$clone_dir" --null -T -
 install -m 755 "$clone_dir/deploy/inside-vm.sh" /tmp/inside-vm.sh
 
 # ── provision — the one exec; its exit code is the verdict ──────────────────
@@ -229,7 +229,7 @@ fi
 
 # ── self-tests — the install verdict ────────────────────────────────────────
 _banner "==> self-tests"
-for unit in desmo_granian.service desmo_huey.service caddy redis-server postgresql desmo_pgbackrest.timer; do
+for unit in ribbeans_granian.service ribbeans_huey.service caddy redis-server postgresql ribbeans_pgbackrest.timer; do
   systemctl is-active --quiet "$unit" || { echo "FAILED: $unit is not active" >&2; exit 1; }
 done
 echo "    units active (granian, huey, caddy, redis, postgres, backup timer)"
@@ -273,9 +273,9 @@ rm -rf "$clone_dir"
 # The finish line — green + bold when the terminal supports it (a piped
 # log just gets the plain text).
 if [ -t 1 ]; then
-  printf '\033[1;32m==> Desmo is provisioned on %s\033[0m\n' "$(hostname)"
+  printf '\033[1;32m==> Ribbeans is provisioned on %s\033[0m\n' "$(hostname)"
 else
-  echo "==> Desmo is provisioned on $(hostname)"
+  echo "==> Ribbeans is provisioned on $(hostname)"
 fi
 
 # Interactive installs end as debian; driven ones exit as before. debian,
@@ -284,7 +284,7 @@ fi
 # instant EOF for anything that reads it.
 if [ -t 1 ]; then
   _banner "==> first-run setup"
-  first_run=(desmosetup --base-url "$base_url" --first-name "$first" --last-name "$last" --email "$email" --pi-provider "$pi_provider")
+  first_run=(ribbeanssetup --base-url "$base_url" --first-name "$first" --last-name "$last" --email "$email" --pi-provider "$pi_provider")
   [ -z "$pi_key" ] || first_run+=(--pi-key "$pi_key")
   [ -z "$google_key" ] || first_run+=(--google-key "$google_key" --google-secret "$google_secret")
   as_debian "${first_run[@]}" \

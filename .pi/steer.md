@@ -916,7 +916,7 @@ them with pan/zoom controls.
     stop recurring.
 <!-- MAINTAIN-CONSISTENCY diagram-review — this bullet restates
      .pi/agents/reviewer-image.md's capture contract (fence<N>.svg in a
-     fresh /tmp/desmo run dir) and image-first rule; change both
+     fresh /tmp/ribbeans run dir) and image-first rule; change both
      together. -->
 - **Data diagrams** — whenever models exist: entities as
   `shape: sql_table` (columns with types), written for laymen:
@@ -1800,7 +1800,8 @@ as NDJSON in the journal. When a question is answerable from logs — what
 errors a user encountered, tracing their requests, grouping errors by
 stacktrace or user, decoding a minified frontend stack — query them instead
 of guessing. Verified commands live in **docs/logging.md** (read it first);
-run the queries inside the container (`incus exec desmo -- …`).
+run them directly — you are already inside the container, and
+`journalctl -u ribbeans_*`, `grep` and `mlr` are allowlisted.
 
 ### Writing tests
 - Existing test methods are upstream surface: a feature EXTENDS by
@@ -1914,7 +1915,7 @@ class FactsViewTests(BaseTestCase):
 A failing test debugs from inside its frame: rerun the same label with
 `--pdb` — allowlisted on both test commands. Unit tests feed pdb commands
 in a here-string; Playwright tests through a throwaway rc dir under
-/tmp/desmo (its driver eats stdin — recipe in the doc). The e2e browser
+/tmp/ribbeans (its driver eats stdin — recipe in the doc). The e2e browser
 stays open at the prompt: live DOM text, console output, screenshots.
 Verified commands and transcripts live in **docs/debugging-tests.md**
 (read it first).
@@ -2152,7 +2153,7 @@ auto-discovers each installed app's `tasks` module. Redis is a **hard dependency
     ```
 - **Fat task, thin wrapper**: put the real logic on the model (a classmethod) and
   make the task a one-line call, so it's testable without a consumer.
-- **The consumer is the VM's `desmo_huey.service`** — `deployscratch` restarts it on
+- **The consumer is the VM's `ribbeans_huey.service`** — `deployscratch` restarts it on
   backend deploys; you never run it by hand (local dev runs no stack — only the test
   suites). Without a running consumer, enqueued tasks queue up and periodic tasks
   don't fire — so make user-facing paths degrade
@@ -2174,13 +2175,13 @@ these, and read
   asked for a fresh backup: run `./run backupdb`, then quote its output
   verbatim in a fenced block — that IS the report (the tool's own logs;
   our services' NDJSON discipline doesn't apply to it).
-- **To see what exists**: `sudo -u postgres pgbackrest --stanza=desmo
+- **To see what exists**: `sudo -u postgres pgbackrest --stanza=ribbeans
   info` (backup sets, sizes, WAL ranges) and
-  `sudo -u postgres pgbackrest --stanza=desmo check` (consistency) —
+  `sudo -u postgres pgbackrest --stanza=ribbeans check` (consistency) —
   quote the output when the user asks about backup state.
 - **Restore a snapshot ONLY on explicit user request** — it stops the
   whole app: `./run restoredb '<set-label>'` — the label exactly as
-  `pgbackrest --stanza=desmo info` prints it (e.g.
+  `pgbackrest --stanza=ribbeans info` prints it (e.g.
   `2026-10-02-000010F`); the restore stops at that snapshot's
   consistency point, nothing later. Wait for it to finish; a wrong
   label is refused before anything stops. Afterwards confirm the app
@@ -2189,11 +2190,11 @@ these, and read
   every deploy sweep; your chown/chmod/rsync must skip it too, and any
   copy of it IS a plaintext database (never commit or share it).
   Never edit `/etc/pgbackrest/` or the ALTER SYSTEM archive settings.
-- **If backups fail** (red `desmo_pgbackrest` unit, failed gate assert
-  11): read `journalctl -u desmo_pgbackrest -o cat` (no sudo — the
+- **If backups fail** (red `ribbeans_pgbackrest` unit, failed gate assert
+  11): read `journalctl -u ribbeans_pgbackrest -o cat` (no sudo — the
   journal group covers you), fix, then
   prove the fix with `./run backupdb` +
-  `sudo -u postgres pgbackrest --stanza=desmo check`.
+  `sudo -u postgres pgbackrest --stanza=ribbeans check`.
 
 ## Commands, tools & permissions
 You may read any file in the project and edit files under `../scratch/`. All
@@ -2229,8 +2230,8 @@ quoted below — the config's `bash` map is the full list).
 **Prefer prompt-free forms from the start** — every prompt is a wait on
 the operator. Diagnose with allowed tools first (the `bash` map in
 `.pi/extensions/pi-permission-system/config.json` is the full list;
-`id`, `journalctl -u desmo_*`, `stat`, `systemctl status`,
-`sudo -u postgres pgbackrest --stanza=desmo info` are allowlisted;
+`id`, `journalctl -u ribbeans_*`, `stat`, `systemctl status`,
+`sudo -u postgres pgbackrest --stanza=ribbeans info` are allowlisted;
 `git -C` is deny-listed — cd into the repo and run bare `git …`;
 `./run python -c` always asks —
 reach for `./run djangomanage dbstate`/management commands first and
@@ -2283,11 +2284,11 @@ rm ../scratch/<file> […]           # single FILES inside scratch, bare rm only
                                     # ./run cleanscratch
 export NAME=VALUE                    # pair with && and an allowed command (see above)
 id                                   # own uid — first step of any ownership diagnosis
-journalctl -u desmo_<unit> …         # service logs (granian/huey/pgbackrest;
+journalctl -u ribbeans_<unit> …        # service logs (granian/huey/pgbackrest;
                                      # postgresql: journalctl -u postgresql@…)
 stat <path>                          # file ownership + modes
 ./run backupdb                       # manual pre-migration backup
-sudo -u postgres pgbackrest --stanza=desmo info
+sudo -u postgres pgbackrest --stanza=ribbeans info
 ```
 
 No incus form is allowlisted — every incus command is blocked. Container
@@ -2402,7 +2403,7 @@ for u in User.objects.all():
 
 ## Security & data access
 You run in a **terminal** — locally, or in the container as the debian
-user via `./localvm shell desmo` (which lands there directly — start the
+user via `./localvm shell ribbeans` (which lands there directly — start the
 TUI with `pi`, the launcher that delegates to `./run pi`); there is
 no web surface in front of you. Mind the data-exfiltration surface:
 - The read-only tools (`read`/`grep`/`find`/`ls`) and the allowlisted shell

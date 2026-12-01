@@ -2,7 +2,7 @@
 
 ```bash
 ./run backupdb                                        # back up now
-sudo -u postgres pgbackrest --stanza=desmo info       # list snapshots
+sudo -u postgres pgbackrest --stanza=ribbeans info    # list snapshots
 ./run restoredb 2026-10-02-000010F                    # restore one (stops the app!)
 ```
 
@@ -34,11 +34,11 @@ a minute and re-running.
 ## If backups fail
 
 ```bash
-journalctl -u desmo_pgbackrest -o cat
+journalctl -u ribbeans_pgbackrest -o cat
 ```
 
 Read the error, fix, then prove it: `./run backupdb` and
-`sudo -u postgres pgbackrest --stanza=desmo check` (the consistency
+`sudo -u postgres pgbackrest --stanza=ribbeans check` (the consistency
 check). The in-container gate also runs a full mark → back up → restore →
 verify round-trip on every fresh volatile-test-machine build.
 

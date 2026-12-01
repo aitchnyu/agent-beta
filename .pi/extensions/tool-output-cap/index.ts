@@ -20,7 +20,7 @@ const EDGE_LINES = 20;
 // Hardcoded to match checkmarkdownd2.mjs and ops/scratch.py's
 // AGENT_TMP_DIR: os.tmpdir() diverges from /tmp on macOS dev boxes,
 // parking output outside the allowlisted, wiped root.
-const PARK_DIR = "/tmp/desmo/tool-output";
+const PARK_DIR = "/tmp/ribbeans/tool-output";
 
 // Clamp one edge (head or tail) to half the budget — a few huge lines
 // must not slip the whole payload through.

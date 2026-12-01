@@ -1,11 +1,11 @@
-"""superuserloginlink — ``desmosuperuserloginlink``: the first superuser's login link.
+"""superuserloginlink — ``ribbeanssuperuserloginlink``: the first superuser's login link.
 
 No TUI, no prompts. The command prints the oldest superuser's name, email
 and one-time login link, and creates nothing: with no superuser on the
 machine it says how to make one, and exits 1. Each djangomanage verb runs
 as its own command and prints one JSON line; the shapes stay here.
 
-``desmosetup`` creates the first superuser with :func:`create_first` and
+``ribbeanssetup`` creates the first superuser with :func:`create_first` and
 mints the link with :func:`login_link`.
 """
 
@@ -117,7 +117,7 @@ def create_first(first: str, last: str, email: str) -> Superuser:
         message = (
             f"{email} already exists, so no superuser was created. Run these two lines:\n"
             f"  cd {REPO_ROOT} && ./run djangomanage promotetosuperuser {email}\n"
-            "  desmosuperuserloginlink\n"
+            "  ribbeanssuperuserloginlink\n"
             "The first makes the user a superuser; the second prints their login link."
         )
         raise SetupError(message)
@@ -163,7 +163,7 @@ def main() -> int:
 class SuperuserloginlinkCommand(Command):
     """Print the first superuser's one-time login link; create nothing."""
 
-    name = "desmosuperuserloginlink"
+    name = "ribbeanssuperuserloginlink"
 
     @staticmethod
     def run(_args: object, _extra: list[str]) -> None:

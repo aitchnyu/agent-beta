@@ -35,7 +35,7 @@ class _TmpTrees(unittest.TestCase):
         base = Path(self._tmp.name)
         self.main = base / "main"
         self.scratch_tree = base / "scratch"
-        self.agent_tmp = base / "desmo-tmp"
+        self.agent_tmp = base / "ribbeans-tmp"
         self.main.mkdir()
         self.scratch_tree.mkdir()
         self.agent_tmp.mkdir()
@@ -406,7 +406,7 @@ class LoadEnvTests(_TmpTrees):
     - test_missing_env_warns_and_returns, neither file → stderr warning only
     """
 
-    KEY = "DESMO_LOAD_ENV_TEST_KEY"
+    KEY = "RIBBEANS_LOAD_ENV_TEST_KEY"
 
     def tearDown(self) -> None:
         os.environ.pop(self.KEY, None)

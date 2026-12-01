@@ -1,7 +1,5 @@
-rename deploy/template.env to template.env.txt
-
 ribbeans.com
-Ribbeans branding and domain and hosting. Agents can search stuff.
+Ribbeans branding and domain and hosting. Agents can search stuff and generate own provision command.
 Desec dns docs
 org/reponame with main thing, landing page
 Curl bash link from ribbeans.com?

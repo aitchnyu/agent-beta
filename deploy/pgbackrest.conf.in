@@ -1,5 +1,5 @@
 [global]
-repo1-path=/srv/desmo/main/dbbackups
+repo1-path=/srv/ribbeans/main/dbbackups
 # Console at info: a SUCCESSFUL backup prints its report to stdout (the
 # unit journal / the agent's fenced quote) — the warn default is
 # silent on success.
@@ -13,5 +13,5 @@ repo1-retention-full=8
 repo1-retention-diff=14
 log-path=/var/log/postgresql
 
-[desmo]
+[ribbeans]
 pg1-path=@PG_MAIN@

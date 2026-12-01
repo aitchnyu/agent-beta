@@ -1,5 +1,5 @@
 [Unit]
-Description=desmo pgbackrest nightly backup timer (00:00 UTC)
+Description=ribbeans pgbackrest nightly backup timer (00:00 UTC)
 
 [Timer]
 # Midnight UTC — explicit timezone suffix, so the schedule is fixed
@@ -8,7 +8,7 @@ Description=desmo pgbackrest nightly backup timer (00:00 UTC)
 # in the backup chain.
 OnCalendar=*-*-* 00:00:00 UTC
 Persistent=true
-Unit=desmo_pgbackrest.service
+Unit=ribbeans_pgbackrest.service
 
 [Install]
 WantedBy=timers.target

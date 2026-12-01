@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56" role="img" aria-labelledby="title desc">
-  <!-- MAINTAIN-CONSISTENCY: small-render brand mark. Keep visually in sync with frontend/src/system/icons/leaf.svg (same geometry) and docs/desmodium-logo.svg (detailed large render). -->
-  <title id="title">Desmodium favicon</title>
-  <desc id="desc">A bold golden three-leaf desmodium symbol that stays legible at 16px.</desc>
+  <!-- MAINTAIN-CONSISTENCY: small-render brand mark. Keep visually in sync with frontend/src/system/icons/leaf.svg (same geometry) and docs/ribbeans-logo.svg (detailed large render). -->
+  <title id="title">Ribbeans favicon</title>
+  <desc id="desc">A bold golden three-leaf symbol that stays legible at 16px.</desc>
   <defs>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2df78"/><stop offset=".56" stop-color="#e6d35a"/><stop offset="1" stop-color="#c3a929"/></linearGradient>
     <g id="leaflet">

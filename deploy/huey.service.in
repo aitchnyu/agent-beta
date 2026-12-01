@@ -1,12 +1,12 @@
 [Unit]
-Description=desmo huey consumer
+Description=ribbeans huey consumer
 After=network.target postgresql.service redis-server.service
 
 [Service]
-# The less powerful desmo user (same as desmo_granian).
-User=desmo
-Group=desmo
-WorkingDirectory=/srv/desmo/main
+# The less powerful ribbeans user (same as ribbeans_granian).
+User=ribbeans
+Group=ribbeans
+WorkingDirectory=/srv/ribbeans/main
 
 # Worker count baked at build time from deploy/template.env.txt (HUEY_WORKERS).
 # uv --no-sync execs the venv python; UV_NO_CACHE — ProtectHome blocks the
@@ -16,7 +16,7 @@ ExecStart=/usr/local/bin/uv run --no-sync python manage.py run_huey -w @HUEY_WOR
 
 # The single shared env file (the tracked deploy/template.env.txt staged by
 # provisioning).
-EnvironmentFile=/etc/credentials/desmo/.env.vm
+EnvironmentFile=/etc/credentials/ribbeans/.env.vm
 
 Restart=always
 RestartSec=3
@@ -25,7 +25,7 @@ RestartSec=3
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/srv/desmo
+ReadWritePaths=/srv/ribbeans
 PrivateTmp=yes
 MemoryMax=128M
 

@@ -2,7 +2,7 @@
 // compile → one "ok <file> (N blocks)" line per file, exit 0. The FIRST
 // broken fence → print that block, then the compiler's error, exit 1.
 // With file args each validated fence ALSO renders into a fresh random
-// dir under /tmp/desmo/ (see the render step below).
+// dir under /tmp/ribbeans/ (see the render step below).
 // No args on a TTY: scan every ```d2 fence in the default docs
 // (ourapp/docs/, ourapp/README.md, docs/d2.md, docs/reference/ourapp/docs/,
 // .pi/steer.md) and report ok/FAIL per fence — validation only,
@@ -130,13 +130,13 @@ if (!files.length && process.stdin.isTTY) {
 }
 
 if (!files.length) {
-  console.error('usage: checkmarkdownd2.mjs <file.md>… (no args on a TTY: scan the default docs; file args also render fences into a fresh /tmp/desmo/ dir)');
+  console.error('usage: checkmarkdownd2.mjs <file.md>… (no args on a TTY: scan the default docs; file args also render fences into a fresh /tmp/ribbeans/ dir)');
   process.exit(2);
 }
 
 // ── Render step ────────────────────────────────────────────────────────
 // Every validated fence also renders to an SVG file:
-//   /tmp/desmo/render-XXXX/<doc>/fence<N>.svg
+//   /tmp/ribbeans/render-XXXX/<doc>/fence<N>.svg
 //
 // Why SVG: same engine and options as the /files viewer (d2.ts), so the
 // render is what users see — one scalable file per fence, viewBox in its
@@ -146,11 +146,11 @@ if (!files.length) {
 //
 // Why a fresh random dir per run: no collisions, and stale renders from
 // earlier runs stay unreachable — the reviewer only ever sees the dir
-// this run printed. /tmp/desmo is wiped by createscratch/cleanscratch.
+// this run printed. /tmp/ribbeans is wiped by createscratch/cleanscratch.
 //
 // The success output ends with the file list and the next step, so the
 // spawning agent never improvises its own rasterize/screenshot step.
-const RENDER_ROOT = '/tmp/desmo';
+const RENDER_ROOT = '/tmp/ribbeans';
 let runDir;
 try {
   fs.mkdirSync(RENDER_ROOT, { recursive: true });

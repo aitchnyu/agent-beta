@@ -1,6 +1,6 @@
 #!/bin/bash
 # inside-vm.sh — the WHOLE provisioner: runs AS ROOT inside a FRESH test
-# VM or container (instance "desmo"), driven by ONE exec from ONE of two
+# VM or container (instance "ribbeans"), driven by ONE exec from ONE of two
 # manufacturers (never by hand):
 # - deploy/install.sh — the curl|bash entry: seeds from a published git
 #   ref and exports BASE_URL.
@@ -9,7 +9,7 @@
 #
 # Build-only, two refusal guards:
 # - the driver refuses an existing instance;
-# - phase 0 refuses any VM where /srv/desmo already exists (any prior
+# - phase 0 refuses any VM where /srv/ribbeans already exists (any prior
 #   provision, complete or half-failed, leaves it behind).
 #
 # One linear function, phase-banner'd — read it top to bottom.
@@ -17,10 +17,10 @@
 # Payload — THE manifest: install.sh ships exactly TWO files (the phase-10
 # rm list below must match this block; no entry keeps a list of
 # its own):
-#   /tmp/inside-vm.sh    this script
-#   /tmp/desmo-seed.tgz  the tracked working tree → /srv/desmo/main (phase 2);
-#                        its deploy/ carries the static env template and
-#                        the render templates (the gate battery lives in ops/)
+#   /tmp/inside-vm.sh       this script
+#   /tmp/ribbeans-seed.tgz  the tracked working tree → /srv/ribbeans/main (phase 2);
+#                           its deploy/ carries the static env template and
+#                           the render templates (the gate battery lives in ops/)
 #
 # All config is the TRACKED deploy/template.env.txt — zero operator inputs:
 # - BASE_URL (exported by deploy/install.sh, the curl|bash entry)
@@ -36,34 +36,34 @@
 #   the caddy site again, and restarts the services that read them.
 #
 # ── The fs this provision creates/touches (phase in parens) ────────────────
-#   /                             users: desmo + the default cloud user joins
-#   │                             group desmo (1); ufw 22 + 80/443 (1,
+#   /                             users: ribbeans + the default cloud user joins
+#   │                             group ribbeans (1); ufw 22 + 80/443 (1,
 #   │                             VMs only — skipped in containers)
 #   ├── etc/
-#   │   ├── credentials/desmo/    750 root:desmo (3)
-#   │   │   └── .env.vm           640 root:desmo — the template + minted
-#   │   │                         SECRET_KEY/DB_PASSWORD/VAPID (3)
+#   │   ├── credentials/ribbeans/       750 root:ribbeans (3)
+#   │   │   └── .env.vm                 640 root:ribbeans — the template + minted
+#   │   │                               SECRET_KEY/DB_PASSWORD/VAPID (3)
 #   │   ├── systemd/system/
-#   │   │   ├── desmo_granian.service    rendered 644 (4); enabled (7),
-#   │   │   ├── desmo_huey.service       started (11)
-#   │   │   ├── desmo_pgbackrest.service   nightly backup shim (4)
-#   │   │   └── desmo_pgbackrest.timer     00:00 UTC (4; enable --now 7)
+#   │   │   ├── ribbeans_granian.service       rendered 644 (4); enabled (7),
+#   │   │   ├── ribbeans_huey.service          started (11)
+#   │   │   ├── ribbeans_pgbackrest.service    nightly backup shim (4)
+#   │   │   └── ribbeans_pgbackrest.timer      00:00 UTC (4; enable --now 7)
 #   │   ├── pgbackrest/
-#   │   │   └── pgbackrest.conf   640 root:postgres, stanza `desmo` (4)
+#   │   │   └── pgbackrest.conf      640 root:postgres, stanza `ribbeans` (4)
 #   │   ├── caddy/
-#   │   │   ├── Caddyfile         + "import sites/*.caddy" (5, guarded)
-#   │   │   └── sites/desmo.caddy the app site, 644 (4)
-#   │   ├── redis/redis.conf      + maxmemory block (5, guarded)
+#   │   │   ├── Caddyfile           + "import sites/*.caddy" (5, guarded)
+#   │   │   └── sites/ribbeans.caddy the app site, 644 (4)
+#   │   ├── redis/redis.conf     + maxmemory block (5, guarded)
 #   │   └── profile.d/pi.sh      login-shell notice: type pi (2)
 #   ├── usr/local/bin/
-#   │   ├── pi                     agent launcher (2)
-#   │   ├── desmosetup             post-provision setup: superuser, Google, a report of commands
-#   │   ├── desmosuperuserloginlink  the first superuser's login link (2)
-#   │   └── fd                    symlink → fdfind (1); uv, node ride
-#   │                             apt/npm/NodeSource repos; caddy rides the
-#   │                             GitHub-release .deb (1)
-#   ├── srv/desmo/                775 desmo:desmo (1)
-#   │   ├── main/                 the seed extract, desmo-owned, g+w (2)
+#   │   ├── pi                            agent launcher (2)
+#   │   ├── ribbeanssetup                 post-provision setup: superuser, Google, a report of commands
+#   │   ├── ribbeanssuperuserloginlink    the first superuser's login link (2)
+#   │   └── fd                            symlink → fdfind (1); uv, node ride
+#   │                                     apt/npm/NodeSource repos; caddy rides the
+#   │                                     GitHub-release .deb (1)
+#   ├── srv/ribbeans/             775 ribbeans:ribbeans (1)
+#   │   ├── main/                 the seed extract, ribbeans-owned, g+w (2)
 #   │   │   ├── dbbackups/        postgres 700 — self-contained pgbackrest
 #   │   │   │                     repo (2; stanza-create 6)
 #   │   │   ├── .git              first commit = provisioned baseline (8)
@@ -75,24 +75,24 @@
 #   │                             /etc/sysctl.d/99-swap.conf (1)
 #   └── tmp/                      payload + template probe rm'd (10)
 #
-#   Not fs, same provision: postgres role desmo_user + DBs desmo_db and
-#   desmo_db_test + WAL archiving via ALTER SYSTEM (6); git --system
+#   Not fs, same provision: postgres role ribbeans_user + DBs ribbeans_db and
+#   ribbeans_db_test + WAL archiving via ALTER SYSTEM (6); git --system
 #   safe.directory main + scratch (7); DB migrations (9).
 #
 # Usage: inside-vm.sh {provision|seed-commit|bootstrap|playwright-prereqs|playwright-verify|set-domain <https origin>}
 #   provision          as ROOT — the one the driver execs (all phases)
-#   seed-commit        as desmo — self-dispatched by phase 8
-#   bootstrap          as desmo — self-dispatched by phase 9
+#   seed-commit        as ribbeans — self-dispatched by phase 8
+#   bootstrap          as ribbeans — self-dispatched by phase 9
 #   playwright-prereqs  as ROOT — phase 10's, or by hand to redo it
-#   playwright-verify  as desmo — self-dispatched by phase 10
+#   playwright-verify  as ribbeans — self-dispatched by phase 10
 #   set-domain         as ROOT — after provisioning, by hand
 
 set -Eeuo pipefail
 
-appdir="/srv/desmo"
+appdir="/srv/ribbeans"
 maindir="$appdir/main"
 seed_deploy="$maindir/deploy"   # templates ride IN the seed (checkframework2.py lives in ops/)
-creds_dir="/etc/credentials/desmo"
+creds_dir="/etc/credentials/ribbeans"
 creds_env="$creds_dir/.env.vm"
 # pi CLI version for the npm -g install (lockstep with dev's
 # npm install -g @earendil-works/pi-coding-agent).
@@ -124,7 +124,7 @@ provision() {
   # ── Phase 0/11: guards — payload, template values, VM freshness ────────
   _banner "==> [0/11] guards"
   # Fresh-VM-only, checked by the one thing every prior provision leaves
-  # behind: /srv/desmo itself (phase 1 creates it). Existence — complete
+  # behind: /srv/ribbeans itself (phase 1 creates it). Existence — complete
   # or half-failed — means no in-place retry, no convergent resume; the
   # only path is a rebuild.
   if [ -e "$appdir" ]; then
@@ -132,15 +132,15 @@ provision() {
     echo "  Rebuild: ./localvm delete <inst> && ./localvm provision-full <inst>" >&2
     exit 1
   fi
-  if [ ! -f /tmp/desmo-seed.tgz ]; then
-    echo "REFUSING: /tmp/desmo-seed.tgz missing (deploy/install.sh or ./localvm provision-full builds + ships it)." >&2
+  if [ ! -f /tmp/ribbeans-seed.tgz ]; then
+    echo "REFUSING: /tmp/ribbeans-seed.tgz missing (deploy/install.sh or ./localvm provision-full builds + ships it)." >&2
     exit 1
   fi
   # Probe the static template straight out of the tarball — no extraction,
   # no mutation; a bad template refuses before anything runs. The SAME
   # probed file becomes the credentials env in phase 3.
   template=/tmp/template.env.txt
-  if ! tar -xzOf /tmp/desmo-seed.tgz deploy/template.env.txt > "$template" 2>/dev/null; then
+  if ! tar -xzOf /tmp/ribbeans-seed.tgz deploy/template.env.txt > "$template" 2>/dev/null; then
     echo "REFUSING: deploy/template.env.txt missing from the seed tarball." >&2
     exit 1
   fi
@@ -227,9 +227,9 @@ provision() {
 
   # ── Phase 1/11: machine — users, packages, node, pi, caddy, uv, swap ───
   _banner "==> [1/11] machine (users, apt, node, pi, caddy, uv, swap, redis, ufw)"
-  echo "    users: desmo (less powerful) + the default cloud user (powerful)"
+  echo "    users: ribbeans (less powerful) + the default cloud user (powerful)"
   # Idempotent: useradd dies under set -e if the user already exists.
-  id desmo >/dev/null 2>&1 || useradd --create-home --shell /bin/bash desmo
+  id ribbeans >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ribbeans
   # THE powerful user: the default cloud user (debian), granted full
   # passwordless sudo below.
   # - VM images and cloud instances ship it; container images don't —
@@ -239,20 +239,20 @@ provision() {
   # Passwordless sudo for it. Cloud-init grants this on VM images;
   # containers created the user bare, so grant it here (idempotent —
   # an existing cloud-init grant is equivalent).
-  if [ ! -f "/etc/sudoers.d/90-desmo-$op_user" ]; then
-    printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$op_user" > "/etc/sudoers.d/90-desmo-$op_user"
-    chmod 440 "/etc/sudoers.d/90-desmo-$op_user"
+  if [ ! -f "/etc/sudoers.d/90-ribbeans-$op_user" ]; then
+    printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$op_user" > "/etc/sudoers.d/90-ribbeans-$op_user"
+    chmod 440 "/etc/sudoers.d/90-ribbeans-$op_user"
   fi
-  # group-desmo-writable: desmo runs everything here, the operator edits too.
-  install -d -m775 -o desmo -g desmo "$appdir"
-  # default user joins the desmo group → reads the creds env (root:desmo 640).
-  usermod -aG desmo "$op_user"
-  # `journalctl -u desmo_*` works without sudo.
-  usermod -aG systemd-journal desmo
+  # group-ribbeans-writable: ribbeans runs everything here, the operator edits too.
+  install -d -m775 -o ribbeans -g ribbeans "$appdir"
+  # default user joins the ribbeans group → reads the creds env (root:ribbeans 640).
+  usermod -aG ribbeans "$op_user"
+  # `journalctl -u ribbeans_*` works without sudo.
+  usermod -aG systemd-journal ribbeans
   # commit marker = GIT_COMMITTER_NAME env (creds file); a global git
   # identity would OVERRIDE env vars — so none is ever set here.
 
-  # The agent launcher: `pi` == cd /srv/desmo/main + launch env + the
+  # The agent launcher: `pi` == cd /srv/ribbeans/main + launch env + the
   # real TUI binary; deploy/pi.sh is the source — phase 2 bakes + installs
   # it on PATH. (No general ./run wrapper anymore: the operator shells
   # into the tree; the agent TUI is the sanctioned entry.)
@@ -282,7 +282,7 @@ provision() {
   echo "    pi CLI (npm -g, version-pinned)"
   npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@$_PI_NPM_VERSION"
 
-  # Trust pi's project root — one /srv/desmo entry covers main/ and
+  # Trust pi's project root — one /srv/ribbeans entry covers main/ and
   # scratch/ for every session, headless subagent children included
   # (they never get the launcher's --approve); anything outside stays
   # untrusted. Create pi's state dirs AS the operator user (this script
@@ -290,7 +290,7 @@ provision() {
   # hide the trust file).
   install -d -o "$op_user" -g "$op_user" -m 700 \
     "/home/$op_user/.pi" "/home/$op_user/.pi/agent"
-  printf '{\n  "/srv/desmo": true\n}\n' \
+  printf '{\n  "/srv/ribbeans": true\n}\n' \
     | install -o "$op_user" -g "$op_user" -m 600 /dev/stdin \
       "/home/$op_user/.pi/agent/trust.json"
 
@@ -313,7 +313,7 @@ provision() {
   # the app units sandbox /home away (ProtectHome) — a .venv python
   # symlinked into a home is unreadable at unit start. VMs with a system
   # Python never download anything; containers (no system 3.15) do.
-  install -d -o desmo -g desmo /usr/local/share/uv/python
+  install -d -o ribbeans -g ribbeans /usr/local/share/uv/python
 
   # Containers (incus) can't swapon or set global vm.* sysctls (not
   # namespaced) — the HOST kernel owns memory there; VMs and cloud
@@ -355,22 +355,22 @@ provision() {
     ufw --force enable >/dev/null
   fi
 
-  # ── Phase 2/11: seed — extract /srv/desmo/main from the tarball ────────
-  _banner "==> [2/11] seed /srv/desmo/main (tarball from the tracked working tree)"
-  install -d -o desmo -g desmo "$maindir"
-  tar xzf /tmp/desmo-seed.tgz -C "$maindir"
-  # Own the tree as desmo:
+  # ── Phase 2/11: seed — extract /srv/ribbeans/main from the tarball ─────
+  _banner "==> [2/11] seed /srv/ribbeans/main (tarball from the tracked working tree)"
+  install -d -o ribbeans -g ribbeans "$maindir"
+  tar xzf /tmp/ribbeans-seed.tgz -C "$maindir"
+  # Own the tree as ribbeans:
   #   - main tree: the agent's user edits it (builds, git resets)
   #   - dbbackups/: PRUNED — stays postgres-owned (pgbackrest runs as
   #     postgres and refuses root); "-path <dir> -prune" is find's
   #     skip, cutting the subtree so the -exec beyond -o never fires
   #     inside it
-  find "$maindir" -path "$maindir/dbbackups" -prune -o -exec chown desmo:desmo {} +
-  # Group-write the tree (like the enclosing /srv/desmo 775):
+  find "$maindir" -path "$maindir/dbbackups" -prune -o -exec chown ribbeans:ribbeans {} +
+  # Group-write the tree (like the enclosing /srv/ribbeans 775):
   #   - main tree: chown alone leaves 644/755 files — the next build
-  #     as the default user dies on desmo-owned dirs without g+w
+  #     as the default user dies on ribbeans-owned dirs without g+w
   #   - dbbackups/: PRUNED — the repo stays mode 700; g+w would open
-  #     it to the desmo group
+  #     it to the ribbeans group
   find "$maindir" -path "$maindir/dbbackups" -prune -o -exec chmod g+w {} +
   # Nightly-backup substrate: dbbackups/ is the self-contained
   # pgbackrest repo (chunks + WAL archive together — copying the one
@@ -392,26 +392,26 @@ provision() {
   sed "s|@PI_BIN@|$pi_bin|" "$maindir/deploy/pi.sh" > /usr/local/bin/pi
   chmod 755 /usr/local/bin/pi
   # The operator's first-run commands: the same delegation as pi, with no
-  # placeholder to bake (deploy/install.sh runs desmosetup once, as debian).
-  install -m 755 "$maindir/deploy/desmosetup.sh" /usr/local/bin/desmosetup
-  install -m 755 "$maindir/deploy/desmosuperuserloginlink.sh" /usr/local/bin/desmosuperuserloginlink
+  # placeholder to bake (deploy/install.sh runs ribbeanssetup once, as debian).
+  install -m 755 "$maindir/deploy/ribbeanssetup.sh" /usr/local/bin/ribbeanssetup
+  install -m 755 "$maindir/deploy/ribbeanssuperuserloginlink.sh" /usr/local/bin/ribbeanssuperuserloginlink
 
   # The login-shell notice: deploy/pi-notice.sh, copied as is.
   install -m 644 "$maindir/deploy/pi-notice.sh" /etc/profile.d/pi.sh
 
   # ── Phase 3/11: credentials env — install + mint the machine secrets ───
   _banner "==> [3/11] credentials env + machine secrets"
-  install -d -o root -g desmo -m 750 "$creds_dir"
+  install -d -o root -g ribbeans -m 750 "$creds_dir"
   # The phase-0 probe — the SAME bytes that were validated — pinned at
-  # birth (root:desmo 640, no umask window); the mint below fills its three
+  # birth (root:ribbeans 640, no umask window); the mint below fills its three
   # @NAME@ placeholders.
-  install -o root -g desmo -m 640 "$template" "$creds_env"
+  install -o root -g ribbeans -m 640 "$template" "$creds_env"
 
   # BASE_URL env override: the operator's origin replaces the template's
   # BASE_URLS line in the INSTALLED env (Django + every unit
   # source this file, not the template). Runs BEFORE the mint —
   # sed -i swaps the inode (root:root 644 under the pinned umask), but
-  # the mint re-pins the final file root:desmo 640 via its .new install;
+  # the mint re-pins the final file root:ribbeans 640 via its .new install;
   # at sed time no secret exists in the file yet.
   if [ -n "$BASE_URL" ]; then
     echo "    BASE_URLS = $base_url (env override)"
@@ -430,13 +430,13 @@ provision() {
   # System python3 (no venv until phase 9) + apt's python3-cryptography.
   new_vapid="$(python3 "$seed_deploy/gen-vapid.py")"
 
-  # Fill the @NAME@ tokens in place — the .new file is born root:desmo 640
+  # Fill the @NAME@ tokens in place — the .new file is born root:ribbeans 640
   # (install), awk fills it, and mv swaps it onto the final name carrying
   # that mode; the env file never holds a secret with a wrong mode. Secrets
   # travel via ENVIRON (not argv — no ps exposure), and gsub-in-place keeps
   # each line's surrounding text. Minted values are hex/base64url, so no
   # gsub-special char (`&`, `\`) can appear in a replacement.
-  install -o root -g desmo -m 640 /dev/null "$creds_env.new"
+  install -o root -g ribbeans -m 640 /dev/null "$creds_env.new"
   # Exported INSIDE a subshell — awk's ENVIRON needs exports, lets do them locally
   (
     export SECRET_KEY_NEW="$new_secret"
@@ -489,18 +489,18 @@ provision() {
   sed -e "s/@GRANIAN_WORKERS@/$granian_workers/g" \
       -e "s/@GRANIAN_THREADS@/$granian_threads/g" \
       "$seed_deploy/granian.service.in" \
-      > /etc/systemd/system/desmo_granian.service
+      > /etc/systemd/system/ribbeans_granian.service
   sed -e "s/@HUEY_WORKERS@/$huey_workers/g" \
       "$seed_deploy/huey.service.in" \
-      > /etc/systemd/system/desmo_huey.service
+      > /etc/systemd/system/ribbeans_huey.service
   install -m 644 "$seed_deploy/pgbackrest.service.in" \
-    /etc/systemd/system/desmo_pgbackrest.service
+    /etc/systemd/system/ribbeans_pgbackrest.service
   install -m 644 "$seed_deploy/pgbackrest.timer.in" \
-    /etc/systemd/system/desmo_pgbackrest.timer
-  chmod 644 /etc/systemd/system/desmo_granian.service \
-    /etc/systemd/system/desmo_huey.service
+    /etc/systemd/system/ribbeans_pgbackrest.timer
+  chmod 644 /etc/systemd/system/ribbeans_granian.service \
+    /etc/systemd/system/ribbeans_huey.service
 
-  # pgbackrest.conf — stanza `desmo`, plain unencrypted repo (self-contained
+  # pgbackrest.conf — stanza `ribbeans`, plain unencrypted repo (self-contained
   # dbbackups/), 14-full retention. root:postgres 640 — postgres (the only
   # reader) gets group read.
   install -d -m 755 /etc/pgbackrest
@@ -516,8 +516,8 @@ provision() {
   sed -e "s/@SITE_HOSTNAMES@/$site_hostname/g" \
       -e "s/@TLS_DIRECTIVE@/$tls_directive/g" \
       "$seed_deploy/Caddyfile.site.in" \
-      > /etc/caddy/sites/desmo.caddy
-  chmod 644 /etc/caddy/sites/desmo.caddy
+      > /etc/caddy/sites/ribbeans.caddy
+  chmod 644 /etc/caddy/sites/ribbeans.caddy
 
   # ── Phase 5/11: stock configs — mutate the live ones in place ──────────
   _banner "==> [5/11] stock configs (redis maxmemory, caddy sites import)"
@@ -525,7 +525,7 @@ provision() {
   # duplicate import line would fail `systemctl reload caddy` below. The
   # old fetch-host/append/ship-back round trip is gone — the files are
   # right here.
-  grep -q '^# BEGIN desmo-vm' /etc/redis/redis.conf \
+  grep -q '^# BEGIN ribbeans-vm' /etc/redis/redis.conf \
     || cat "$seed_deploy/redis-append.conf" >> /etc/redis/redis.conf
   grep -q '^import sites/\*\.caddy' /etc/caddy/Caddyfile \
     || printf '\nimport sites/*.caddy\n' >> /etc/caddy/Caddyfile
@@ -569,14 +569,14 @@ SQL
   # name (pg_lsclusters): the postgresql meta unit doesn't re-run instances.
   sudo -u postgres psql -q -c "ALTER SYSTEM SET archive_mode = 'on'"
   sudo -u postgres psql -q \
-    -c "ALTER SYSTEM SET archive_command = 'pgbackrest --stanza=desmo archive-push %p'"
+    -c "ALTER SYSTEM SET archive_command = 'pgbackrest --stanza=ribbeans archive-push %p'"
   local pg_instance
   pg_instance="$(pg_lsclusters -h | awk 'NR==1 {print $1 "-" $2}')"
   systemctl restart "postgresql@${pg_instance}.service"
 
   # stanza-create (the phase-2 dbbackups/ dir's other half — needs the
   # phase-4 conf + a live postgres, hence here and not in phase 2).
-  sudo -u postgres pgbackrest --stanza=desmo stanza-create
+  sudo -u postgres pgbackrest --stanza=ribbeans stanza-create
 
   # ── Phase 7/11: enable units + caddy (started in phase 11) ─────────────
   _banner "==> [7/11] enable units + caddy (start happens in phase 11)"
@@ -586,9 +586,9 @@ SQL
   # never activates a unit, and nothing reboots the VM after provisioning
   # (no last-trigger stamp yet → no Persistent catch-up fire).
   systemctl daemon-reload
-  systemctl enable "desmo_granian.service" >/dev/null
-  systemctl enable "desmo_huey.service" >/dev/null
-  systemctl enable --now "desmo_pgbackrest.timer" >/dev/null
+  systemctl enable "ribbeans_granian.service" >/dev/null
+  systemctl enable "ribbeans_huey.service" >/dev/null
+  systemctl enable --now "ribbeans_pgbackrest.timer" >/dev/null
 
   # reload picks up sites/*.caddy (the phase-5 import line).
   systemctl enable caddy >/dev/null
@@ -603,29 +603,29 @@ SQL
     || git config --system --add safe.directory "$appdir/scratch"
 
   # ── Phase 8/11: first commit — the provisioned baseline ────────────────
-  _banner "==> [8/11] git init + first commit in /srv/desmo/main"
-  # Self-dispatch as desmo (see the seed_commit subcommand at the bottom).
-  sudo -u desmo -H bash "$0" seed-commit
+  _banner "==> [8/11] git init + first commit in /srv/ribbeans/main"
+  # Self-dispatch as ribbeans (see the seed_commit subcommand at the bottom).
+  sudo -u ribbeans -H bash "$0" seed-commit
 
-  # ── Phase 9/11: bootstrap the app as desmo ─────────────────────────────
+  # ── Phase 9/11: bootstrap the app as ribbeans ──────────────────────────
   _banner "==> [9/11] bootstrap (uv sync, npm build, migrate, collectstatic)"
-  sudo -u desmo -H bash "$0" bootstrap
+  sudo -u ribbeans -H bash "$0" bootstrap
 
   # ── Phase 10/11: playwright's prerequisites + /tmp hygiene ──────────────
   _banner "==> [10/11] playwright: chromium headless shell, system deps, launch check"
   install_playwright_prereqs
 
   # /tmp leftovers — the payload + the phase-0 probe:
-  # - desmo-seed.tgz   the repo snapshot tarball
-  # - template.env.txt the probe (config-only, but /tmp is world-readable)
-  # - inside-vm.sh     THIS script — open fds survive unlink (bash holds the
-  #                    fd; only systemctl calls follow in phase 11)
-  rm -f /tmp/desmo-seed.tgz /tmp/template.env.txt /tmp/inside-vm.sh
+  # - ribbeans-seed.tgz  the repo snapshot tarball
+  # - template.env.txt   the probe (config-only, but /tmp is world-readable)
+  # - inside-vm.sh       THIS script — open fds survive unlink (bash holds the
+  #                      fd; only systemctl calls follow in phase 11)
+  rm -f /tmp/ribbeans-seed.tgz /tmp/template.env.txt /tmp/inside-vm.sh
 
   # ── Phase 11/11: start services ────────────────────────────────────────
   _banner "==> [11/11] start services"
   # Huey's unit always ships (HUEY_WORKERS ≥ 1 is validated in phase 0).
-  systemctl restart desmo_granian.service desmo_huey.service
+  systemctl restart ribbeans_granian.service ribbeans_huey.service
   systemctl restart caddy
 
   case "$site_hostname" in
@@ -634,10 +634,10 @@ SQL
   esac
 }
 
-# ── phases 8-10; their desmo steps are self-dispatched through "$0" ──────
+# ── phases 8-10; their ribbeans steps are self-dispatched through "$0" ───
 
 # The first commit marking the provisioned baseline: main/ is its OWN repo
-# (the seed ships no .git; /srv/desmo is not one — scratch/ is external).
+# (the seed ships no .git; /srv/ribbeans is not one — scratch/ is external).
 seed_commit() {
   set -a; . "$creds_env"; set +a
   cd "$maindir"
@@ -693,13 +693,13 @@ install_playwright_prereqs() { # root
   grep -q '^PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=' "$creds_env" \
     || printf 'PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS="1"\n' >> "$creds_env"
 
-  # The shared cache, outside /srv/desmo. Without its path, root and desmo would use two caches.
+  # The shared cache, outside /srv/ribbeans. Without its path, root and ribbeans would use two caches.
   local browsers="$(_envval PLAYWRIGHT_BROWSERS_PATH "$creds_env")"
   if [ -z "$browsers" ]; then
     echo "REFUSING: PLAYWRIGHT_BROWSERS_PATH is not in $creds_env." >&2
     exit 1
   fi
-  install -d -o desmo -g desmo -m 775 "$browsers"
+  install -d -o ribbeans -g ribbeans -m 775 "$browsers"
 
   # One command for both: the libraries, then the shell. The credentials env is scoped to the subshell.
   _banner "==> playwright: chromium headless shell + system deps (mapped $override)"
@@ -708,13 +708,13 @@ install_playwright_prereqs() { # root
     set -a; . "$creds_env"; set +a
     uv run --no-sync --directory "$maindir" python -m playwright install --with-deps --only-shell chromium
   )
-  chown -R desmo:desmo "$browsers"  # root downloaded; desmo must be able to install here later
+  chown -R ribbeans:ribbeans "$browsers"  # root downloaded; ribbeans must be able to install here later
 
-  # The real assertion: the shell must launch as desmo, who runs the tests.
-  sudo -u desmo -H bash "$0" playwright-verify
+  # The real assertion: the shell must launch as ribbeans, who runs the tests.
+  sudo -u ribbeans -H bash "$0" playwright-verify
 }
 
-playwright_verify() { # desmo — the headless shell must launch
+playwright_verify() { # ribbeans — the headless shell must launch
   set -a; . "$creds_env"; set +a
   cd "$maindir"
   if ! uv run --no-sync python - <<'PY'
@@ -784,9 +784,9 @@ set_domain() { # <https origin>
   sed -e "s/@SITE_HOSTNAMES@/$hostname/g" \
       -e "s/@TLS_DIRECTIVE@/$tls/g" \
       "$seed_deploy/Caddyfile.site.in" \
-      > /etc/caddy/sites/desmo.caddy
-  chmod 644 /etc/caddy/sites/desmo.caddy
-  systemctl restart desmo_granian.service desmo_huey.service
+      > /etc/caddy/sites/ribbeans.caddy
+  chmod 644 /etc/caddy/sites/ribbeans.caddy
+  systemctl restart ribbeans_granian.service ribbeans_huey.service
   # Reload keeps the serving process
   systemctl reload-or-restart caddy
   # The app takes a moment to bind its port again. Wait for it, bounded,
@@ -796,7 +796,7 @@ set_domain() { # <https origin>
   until curl -m 2 -s -o /dev/null http://127.0.0.1:8000/; do
     tries=$((tries + 1))
     if [ "$tries" -ge 30 ]; then
-      echo "FAILED: the app did not answer on 127.0.0.1:8000 after 30s (journalctl -u desmo_granian.service)." >&2
+      echo "FAILED: the app did not answer on 127.0.0.1:8000 after 30s (journalctl -u ribbeans_granian.service)." >&2
       exit 1
     fi
     sleep 1
@@ -806,14 +806,14 @@ set_domain() { # <https origin>
 
 case "${1:-}" in
   provision) provision ;;        # root — the one the driver execs
-  seed-commit) seed_commit ;;    # desmo — phase 8
-  bootstrap) bootstrap ;;        # desmo — phase 9
+  seed-commit) seed_commit ;;    # ribbeans — phase 8
+  bootstrap) bootstrap ;;        # ribbeans — phase 9
   playwright-prereqs)
     # By hand: no banner, the failing command's own last line is the cause.
     trap - ERR
     install_playwright_prereqs
     ;;  # root — phase 10's, or by hand
-  playwright-verify) playwright_verify ;;  # desmo — phase 10
+  playwright-verify) playwright_verify ;;  # ribbeans — phase 10
   set-domain)
     # No PROVISION FAILED banner: the failing command's own last line is
     # the cause.

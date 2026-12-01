@@ -14,7 +14,7 @@ The landing page — plus the generic mockup route every mockup page serves from
 - Anonymous visitor: the shared `user` prop is null and the page renders a
   login-helper block — "You are not logged in — mockups, design docs, and
   the superuser surfaces are visible to superusers only." plus the way in:
-  run `desmosuperuserloginlink` on the machine, which prints the first
+  run `ribbeanssuperuserloginlink` on the machine, which prints the first
   superuser's login link. No auth chrome lives
   on the page — sign-in dropdown and user menu (with logout) are the
   framework navbar's.

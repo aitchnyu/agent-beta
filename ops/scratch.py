@@ -113,9 +113,9 @@ def built_frontend(frontend: Path) -> None:
 
 # Agent scratch space outside the repo: d2 renders (checkmarkdownd2) and
 # parked oversized bash output (tool-output-cap). Wiped with the tree.
-AGENT_TMP_DIR = Path("/tmp/desmo")  # noqa: S108 — the fixed path IS the contract (permission-allowlisted, lifecycle-wiped)
+AGENT_TMP_DIR = Path("/tmp/ribbeans")  # noqa: S108 — the fixed path IS the contract (permission-allowlisted, lifecycle-wiped)
 
-VM_ENV_FILE = Path("/etc/credentials/desmo/.env.vm")
+VM_ENV_FILE = Path("/etc/credentials/ribbeans/.env.vm")
 
 # The app surface is every path a feature edit may touch (`ourapp/` plus
 # `frontend/src/app/`); everything else is framework files.
@@ -182,7 +182,7 @@ def require_scratch_run(*, friendly_name: str) -> None:
 def is_running_on_vm() -> bool:
     """Report whether this is the VM.
 
-    /etc/credentials/desmo/.env.vm is staged at provisioning and exists
+    /etc/credentials/ribbeans/.env.vm is staged at provisioning and exists
     nowhere else — the de facto "am I on the VM?" marker.
     """
     return VM_ENV_FILE.is_file()
@@ -439,7 +439,7 @@ class Createscratch(Command):
 
 
 class Cleanscratch(Command):
-    """Remove scratch/ outright, plus its /tmp/desmo contents.
+    """Remove scratch/ outright, plus its /tmp/ribbeans contents.
 
     Both are scratch-scoped: neither outlives the tree.
     """
@@ -491,7 +491,7 @@ def _load_env() -> None:
         env_path = VM_ENV_FILE
     if not env_path.is_file():
         print(
-            "Warning: no .env (dev) or /etc/credentials/desmo/.env.vm (VM) — relying on ambient environment.",
+            "Warning: no .env (dev) or /etc/credentials/ribbeans/.env.vm (VM) — relying on ambient environment.",
             file=sys.stderr,
         )
         return
@@ -655,7 +655,7 @@ def is_backup_in_flight() -> bool:
     running one (the safety copy silently never runs).
     """
     exit_code, probe_output = shell.capture(
-        "sudo", "-u", "postgres", "pgbackrest", "--stanza=desmo", "info", "--output=json"
+        "sudo", "-u", "postgres", "pgbackrest", "--stanza=ribbeans", "info", "--output=json"
     )
     if exit_code != 0:
         return False
@@ -772,7 +772,7 @@ class Deployscratch(Command):
         print(
             f"Deploying {SCRATCH_DIR}/ → {MAIN_DIR}/ (--delete, excluding .git + gitignored/runtime dirs)…"
         )
-        # sudo rsync: non-root can't preserve attrs on desmo-owned files
+        # sudo rsync: non-root can't preserve attrs on ribbeans-owned files
         # (exit 23), and scratch's files are default-user-owned. `.git` never
         # rides a deploy: scratch only borrowed main's history (git never
         # lists it, so no derived exclude covers it).
@@ -789,9 +789,9 @@ class Deployscratch(Command):
         )
         excludes.unlink(missing_ok=True)
         step_banner("rsync")
-        # Own the tree as desmo AND group-write it (scratch's files arrive
+        # Own the tree as ribbeans AND group-write it (scratch's files arrive
         # default-user-owned; chown alone leaves rsync's 644/755 without g+w
-        # — the next default-user build dies on desmo-owned dirs). dbbackups/
+        # — the next default-user build dies on ribbeans-owned dirs). dbbackups/
         # stays postgres-owned and mode 700; .venv/ + frontend/node_modules/
         # never ride the deploy rsync, so re-owning ~50k files of build
         # state would be pure waste — both PRUNED, on both sweeps.
@@ -816,7 +816,7 @@ class Deployscratch(Command):
             "-o",
             "-exec",
             "chown",
-            "desmo:desmo",
+            "ribbeans:ribbeans",
             "{}",
             "+",
         )
@@ -844,7 +844,7 @@ class Deployscratch(Command):
         if not fast_path.docs_or_frontend_only:
             # Pre-migration snapshot through the real unit — the DB state to
             # restore to if this deploy's migrate goes wrong.
-            shell.run("sudo", "systemctl", "start", "desmo_pgbackrest.service")
+            shell.run("sudo", "systemctl", "start", "ribbeans_pgbackrest.service")
             step_banner("backup")
             shell.run(
                 "uv",
@@ -876,10 +876,10 @@ class Deployscratch(Command):
             # is enforced at provisioning).
             step_banner("daemon-reload")
             shell.run("sudo", "systemctl", "daemon-reload")
-            step_banner("restarting desmo_granian.service")
-            shell.run("sudo", "systemctl", "restart", "desmo_granian.service")
-            step_banner("restarting desmo_huey.service")
-            shell.run("sudo", "systemctl", "restart", "desmo_huey.service")
+            step_banner("restarting ribbeans_granian.service")
+            shell.run("sudo", "systemctl", "restart", "ribbeans_granian.service")
+            step_banner("restarting ribbeans_huey.service")
+            shell.run("sudo", "systemctl", "restart", "ribbeans_huey.service")
 
         # ── closing ──
         url_base = share_url_base(os.environ.get("BASE_URLS", ""))

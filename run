@@ -19,18 +19,18 @@ else
   unset FORCE_COLOR
 fi
 
-# /etc/credentials/desmo/.env.vm is staged there by provisioning and exists
+# /etc/credentials/ribbeans/.env.vm is staged there by provisioning and exists
 # NOWHERE else — the de facto "am I on the VM?" marker. Both env-loading and
 # the VM/dev-side refusal guards hang off this one predicate.
 is_running_on_vm() {
-  [ -f /etc/credentials/desmo/.env.vm ]
+  [ -f /etc/credentials/ribbeans/.env.vm ]
 }
 
 setenv() {
   # Load the environment by shell-sourcing (no python-dotenv): `set -a`
   # exports every assignment; only plain KEY="value" lines + comments (no
   # command substitution). Dev: ./.env; on the VM the single source is the
-  # credentials file the units also read (/etc/credentials/desmo/.env.vm).
+  # credentials file the units also read (/etc/credentials/ribbeans/.env.vm).
   if [ -f .env ]; then
     set -a
     . ./.env
@@ -40,11 +40,11 @@ setenv() {
   # ie, we are inside vm
   if is_running_on_vm; then
     set -a
-    . /etc/credentials/desmo/.env.vm
+    . /etc/credentials/ribbeans/.env.vm
     set +a
     return 0
   fi
-  echo "Warning: no .env (dev) or /etc/credentials/desmo/.env.vm (VM) — relying on ambient environment." >&2
+  echo "Warning: no .env (dev) or /etc/credentials/ribbeans/.env.vm (VM) — relying on ambient environment." >&2
 }
 
 python() {
@@ -149,18 +149,18 @@ backupdb() {
   # none exists yet. Retention (14 fulls) is the conf's. Failures
   # abort under set -e (unit red).
   local type=diff
-  if ! sudo -u postgres pgbackrest --stanza=desmo info | grep -q 'full backup'; then
+  if ! sudo -u postgres pgbackrest --stanza=ribbeans info | grep -q 'full backup'; then
     type=full
   elif [ "$(date -u +%u)" -eq 7 ]; then
     type=full   # Sunday UTC — refresh the diff baseline
   fi
-  sudo -u postgres pgbackrest --stanza=desmo backup --type="$type"
+  sudo -u postgres pgbackrest --stanza=ribbeans backup --type="$type"
 }
 
 # True while a pgbackrest backup is in flight — the stanza's own lock
 # report, verified live. `info --output=json` is an array of stanzas;
-# ours (single, desmo) looks like:
-#   [{"name":"desmo",
+# ours (single, ribbeans) looks like:
+#   [{"name":"ribbeans",
 #     "status":{"code":0,"message":"ok","lock":{
 #       "backup":{"held":true,"size":41627136,"size-cplt":41615360},
 #       "restore":{"held":false}}}},
@@ -168,7 +168,7 @@ backupdb() {
 # — held is true exactly while a backup runs (sizes = progress).
 # Shared by restoredb (refuse on it) and deployscratch (wait it out).
 _backup_running() {
-  sudo -u postgres pgbackrest --stanza=desmo info --output=json 2>/dev/null \
+  sudo -u postgres pgbackrest --stanza=ribbeans info --output=json 2>/dev/null \
     | jq -e '.[0].status.lock.backup.held == true' >/dev/null
 }
 
@@ -176,7 +176,7 @@ restoredb() {
   # Restore an EXPLICIT snapshot ONTO the live database — whole-app
   # downtime, explicit request only (docs/backups.md):
   #   - <set> is MANDATORY: a backup-set label exactly as
-  #     `pgbackrest --stanza=desmo info` prints it (e.g.
+  #     `pgbackrest --stanza=ribbeans info` prints it (e.g.
   #     2026-10-02-000010F) — the restore stops at that set's
   #     consistency point: the snapshot exactly as taken, no WAL
   #     replay past it, no implicit "latest"
@@ -195,18 +195,18 @@ restoredb() {
   #     never promotes
   local set=${1:-}
   if [ -z "$set" ]; then
-    echo "Refusing: restoredb needs an explicit snapshot label — restoredb 2026-10-02-000010F (list: sudo -u postgres pgbackrest --stanza=desmo info)." >&2
+    echo "Refusing: restoredb needs an explicit snapshot label — restoredb 2026-10-02-000010F (list: sudo -u postgres pgbackrest --stanza=ribbeans info)." >&2
     return 1
   fi
-  if ! sudo -u postgres pgbackrest --stanza=desmo info | grep -q "backup: $set"; then
-    echo "Refusing: no backup set '$set' — list with: sudo -u postgres pgbackrest --stanza=desmo info" >&2
+  if ! sudo -u postgres pgbackrest --stanza=ribbeans info | grep -q "backup: $set"; then
+    echo "Refusing: no backup set '$set' — list with: sudo -u postgres pgbackrest --stanza=ribbeans info" >&2
     return 1
   fi
   if _backup_running; then
     echo "Refusing: a backup is running — let it finish, then re-run restoredb." >&2
     return 1
   fi
-  local args=(--stanza=desmo
+  local args=(--stanza=ribbeans
     --set="$set"
     --type=immediate
     --target-action=promote
@@ -217,9 +217,9 @@ restoredb() {
   # postmaster.pid. START uses the meta unit alone: its Wants= pulls
   # every instance, while a start-glob only matches already-loaded
   # units (the readiness wait below absorbs the propagation lag).
-  sudo systemctl stop desmo_granian.service desmo_huey.service 'postgresql@*' postgresql
+  sudo systemctl stop ribbeans_granian.service ribbeans_huey.service 'postgresql@*' postgresql
   sudo -u postgres pgbackrest --delta "${args[@]}"
-  sudo systemctl start postgresql desmo_granian.service desmo_huey.service
+  sudo systemctl start postgresql ribbeans_granian.service ribbeans_huey.service
   local tries=0
   until sudo -u postgres psql -Atqc "SELECT NOT pg_is_in_recovery()" 2>/dev/null | grep -qx t; do
     tries=$((tries + 1))
@@ -236,14 +236,14 @@ restoredb() {
 # No setenv here: it shells out to `./run djangomanage` and pi.
 # Each runs from any cwd: the PATH wrappers in /usr/local/bin call it
 # from the home directory.
-desmosetup() {
+ribbeanssetup() {
   cd "$_TREE_DIR"
-  _ops_cli desmosetup "$@"
+  _ops_cli ribbeanssetup "$@"
 }
 
-desmosuperuserloginlink() {
+ribbeanssuperuserloginlink() {
   cd "$_TREE_DIR"
-  _ops_cli desmosuperuserloginlink "$@"
+  _ops_cli ribbeanssuperuserloginlink "$@"
 }
 
 # Test redis: any nonzero DB is a test DB (clear_redis refuses DB 0).
@@ -277,7 +277,7 @@ screenshots() {
 }
 
 # d2 fence check — logic in deploy/checkmarkdownd2.mjs. With FILE args
-# each fence also renders (.svg + .png) into a fresh /tmp/desmo/ dir for
+# each fence also renders (.svg + .png) into a fresh /tmp/ribbeans/ dir for
 # the image reviewer. No args on a TTY: validation-only doc scan.
 checkmarkdownd2() {
   node "$_TREE_DIR/deploy/checkmarkdownd2.mjs" "$@"
@@ -352,7 +352,7 @@ checkframework2() {
   "$_TREE_DIR/localvm" provision-full volatile-test-machine --no-forward
   echo "=== Run the in-volatile-test-machine gate (testapp overlay + 11 asserts) ==="
   incus exec volatile-test-machine -- \
-    sudo bash -c 'cd /srv/desmo/main && uv run --no-sync python -m ops.checkframework2'
+    sudo bash -c 'cd /srv/ribbeans/main && uv run --no-sync python -m ops.checkframework2'
 }
 
 lintfix() {
@@ -401,9 +401,9 @@ ${H}Usage:${R} run <command> [args…]        (works on dev and the VM; the VM's
  ${H}Setup + agent${R}
   ${C}init${R}                first-time setup: .env, uv sync, playwright, DB + migrate (dev only)
   ${C}pi${R}                  the pi coding-agent TUI (scratch-driven edit → deploy loop)
-  ${C}desmosetup${R}         the post-provision setup (the installer runs it): the first superuser,
+  ${C}ribbeanssetup${R}       the post-provision setup (the installer runs it): the first superuser,
                           Google and a report of the commands that follow
-  ${C}desmosuperuserloginlink${R}
+  ${C}ribbeanssuperuserloginlink${R}
                           print the first superuser's one-time login link; creates nothing
 
 ${H}Checks${R}
@@ -416,7 +416,7 @@ ${H}Checks${R}
                        nested mounts included) — repo-map §2
   ${C}checkmarkdownd2${R} [file.md]
                         validate every d2 fence (file args also render
-                        each to .svg + .png in a fresh /tmp/desmo/ dir;
+                        each to .svg + .png in a fresh /tmp/ribbeans/ dir;
                         no args on a TTY → scan the default docs
   ${C}playwrighttest${R} …    Playwright e2e suite (auto keepdb on unchanged migrations, like test);
                         --pdbrc <file> feeds pdb from an rc file (HOME for the child)
@@ -445,8 +445,8 @@ ${H}Scratch (the agent edit loop)${R}
 ${H}Backups (pgbackrest — docs/backups.md)${R}
   ${C}backupdb${R}             run a backup NOW (weekly full + daily diff; the tool's own logs print)
   ${C}restoredb${R} <set>      restore ONTO the live DB to an EXACT snapshot (whole-app downtime);
-                       <set> = a backup label from: pgbackrest --stanza=desmo info
-  (inspect directly: sudo -u postgres pgbackrest --stanza=desmo info|check)
+                       <set> = a backup label from: pgbackrest --stanza=ribbeans info
+  (inspect directly: sudo -u postgres pgbackrest --stanza=ribbeans info|check)
 
 ${H}Passthrough${R}
   ${C}djangomanage${R} …      manage.py <…> with the env sourced (e.g. djangomanage migrate)

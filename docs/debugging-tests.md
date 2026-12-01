@@ -103,11 +103,11 @@ The payload is flat; the key is `open_due_on` and already holds the
 
 Playwright's node driver takes over the process's stdin. Commands piped
 to pdb never arrive — the prompt prints, hits EOF, and quits. Write an
-rc file (throwaway dir under /tmp/desmo, so nothing collides with a
+rc file (throwaway dir under /tmp/ribbeans, so nothing collides with a
 later session) and point `--pdbrc` at it:
 
 ```
-# write tool → /tmp/desmo/pdb-debug7/.pdbrc   (random name each time)
+# write tool → /tmp/ribbeans/pdb-debug7/.pdbrc   (random name each time)
 u
 u
 u
@@ -119,7 +119,7 @@ q
 ```
 
 ```bash
-cd ../scratch && ./run playwrighttest ourapp.tests.test_debug_demo_playwright --pdb --pdbrc /tmp/desmo/pdb-debug7/.pdbrc
+cd ../scratch && ./run playwrighttest ourapp.tests.test_debug_demo_playwright --pdb --pdbrc /tmp/ribbeans/pdb-debug7/.pdbrc
 ```
 
 - `--pdbrc` sets the child's HOME to the rc's directory — pdb reads
@@ -152,7 +152,7 @@ What the live page can show at the prompt:
   then any action — live response bodies, same pattern as the console
   listener (the collect-then-read form is in "Data-flow evidence"
   above).
-- `!_ = page.screenshot(path="/tmp/desmo/debug.png")` — for layout and
+- `!_ = page.screenshot(path="/tmp/ribbeans/debug.png")` — for layout and
   geometry text can't show; `_ =` swallows the returned PNG bytes pdb
   would otherwise echo.
 - `p self.console_errors` — the harness's already-collected error sink;

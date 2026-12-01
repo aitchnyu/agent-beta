@@ -2,7 +2,7 @@
 
 No VM and no network: the check-only mode parses the flags, checks them
 and exits ahead of the root guard. Every refusal is compared with
-desmosetup's own message for the same flags (ops/setup.py), so the two
+ribbeanssetup's own message for the same flags (ops/setup.py), so the two
 checks cannot drift.
 
 Class inventory:
@@ -25,7 +25,7 @@ INSTALL_SH = Path(__file__).resolve().parents[2] / "deploy" / "install.sh"
 ARGPARSE_REFUSAL = 2  # argparse's own exit code for a missing or an unknown flag
 GOOD = [
     "--base-url",
-    "https://desmo.example",
+    "https://ribbeans.example",
     "--first-name",
     "O'Brien",
     "--last-name",
@@ -73,7 +73,7 @@ def last_line(said: str) -> str:
     return said.strip().splitlines()[-1].strip()
 
 
-def desmosetup_says(flags: list[str]) -> str | None:
+def ribbeanssetup_says(flags: list[str]) -> str | None:
     """Return what parse_args() refuses these flags with; None when it takes them."""
     try:
         setup.parse_args(flags)
@@ -101,12 +101,12 @@ class CheckArgsTests(unittest.TestCase):
     - test_a_pi_key_passes, the key needs no shape of its own
     - test_a_whole_google_pair_passes
     - test_the_origin_is_needed_and_checked
-    - test_names_and_the_email_are_checked, with desmosetup's own messages
-    - test_the_provider_is_checked, with desmosetup's own message
+    - test_names_and_the_email_are_checked, with ribbeanssetup's own messages
+    - test_the_provider_is_checked, with ribbeanssetup's own message
     - test_an_empty_value_is_a_missing_one, for every flag
-    - test_a_placeholder_is_refused, for every flag, with desmosetup's own message
+    - test_a_placeholder_is_refused, for every flag, with ribbeanssetup's own message
     - test_a_terminal_needs_the_first_run_s_flags, and a driven run does not
-    - test_google_is_both_or_neither, with desmosetup's own messages
+    - test_google_is_both_or_neither, with ribbeanssetup's own messages
     - test_release_and_branch_clash, and an unknown flag is refused, without
       saying a --flag=value value back
     """
@@ -143,24 +143,28 @@ class CheckArgsTests(unittest.TestCase):
     def test_the_origin_is_needed_and_checked(self) -> None:
         """No origin, or one of the wrong shape, is refused.
 
-        - the shape's message is desmosetup's own
+        - the shape's message is ribbeanssetup's own
         """
         without = GOOD[2:]
         code, said = check(without)
         self.assertEqual(code, 1)
         self.assertEqual(last_line(said), "--base-url is needed: https://host[:port]")
-        for origin in ("http://desmo.example", "desmo.example", "https://desmo.example/path"):
+        for origin in (
+            "http://ribbeans.example",
+            "ribbeans.example",
+            "https://ribbeans.example/path",
+        ):
             with self.subTest(origin=origin):
                 flags = with_value("--base-url", origin)
                 code, said = check(flags)
                 self.assertEqual(code, 1)
-                self.assertEqual(last_line(said), desmosetup_says(flags))
-                self.assertIsNotNone(desmosetup_says(flags))
+                self.assertEqual(last_line(said), ribbeanssetup_says(flags))
+                self.assertIsNotNone(ribbeanssetup_says(flags))
 
     def test_names_and_the_email_are_checked(self) -> None:
         """A name or an email of the wrong shape is refused.
 
-        - the message is desmosetup's own, so the two checks agree
+        - the message is ribbeanssetup's own, so the two checks agree
         """
         for flag, value in (
             ("--first-name", "Jane Doe"),
@@ -173,26 +177,26 @@ class CheckArgsTests(unittest.TestCase):
                 flags = with_value(flag, value)
                 code, said = check(flags)
                 self.assertEqual(code, 1)
-                self.assertEqual(last_line(said), desmosetup_says(flags))
+                self.assertEqual(last_line(said), ribbeanssetup_says(flags))
 
     def test_the_provider_is_checked(self) -> None:
-        """A provider id of the wrong shape is refused, in desmosetup's words.
+        """A provider id of the wrong shape is refused, in ribbeanssetup's words.
 
         - a stray character, and a space
-        - exit 1, the same last line desmosetup gives
+        - exit 1, the same last line ribbeanssetup gives
         """
         for provider in ("zai%", "openai codex"):
             with self.subTest(provider=provider):
                 flags = with_value("--pi-provider", provider)
                 code, said = check(flags)
                 self.assertEqual(code, 1)
-                self.assertEqual(last_line(said), desmosetup_says(flags))
+                self.assertEqual(last_line(said), ribbeanssetup_says(flags))
 
     def test_an_empty_value_is_a_missing_one(self) -> None:
         """An empty value is refused as a missing one, for every flag that takes a value.
 
         - six flags, one after the other
-        - exit 1, the same last line desmosetup gives
+        - exit 1, the same last line ribbeanssetup gives
         """
         for flag in (
             "--base-url",
@@ -209,7 +213,7 @@ class CheckArgsTests(unittest.TestCase):
     def test_a_placeholder_is_refused(self) -> None:
         """A value still carrying brackets or an ellipsis is refused for every flag.
 
-        - the message is desmosetup's own, so the two checks agree
+        - the message is ribbeanssetup's own, so the two checks agree
         """
         placeholders = (
             ("--base-url", "https://<host>"),
@@ -226,7 +230,7 @@ class CheckArgsTests(unittest.TestCase):
                 flags = with_value(flag, value)
                 code, said = check(flags)
                 self.assertEqual(code, 1)
-                self.assertEqual(last_line(said), desmosetup_says(flags))
+                self.assertEqual(last_line(said), ribbeanssetup_says(flags))
 
     def test_a_terminal_needs_the_first_run_s_flags(self) -> None:
         """With a terminal the first run follows, so its flags are needed.
@@ -249,12 +253,12 @@ class CheckArgsTests(unittest.TestCase):
     def test_google_is_both_or_neither(self) -> None:
         """One Google flag, or a pair of the wrong shape, is refused.
 
-        - the message is desmosetup's own
+        - the message is ribbeanssetup's own
         """
         pairs = (
             GOOGLE_KEY,
             GOOGLE_SECRET,
-            ["--google-key", "desmo.example", *GOOGLE_SECRET],
+            ["--google-key", "ribbeans.example", *GOOGLE_SECRET],
             [*GOOGLE_KEY, "--google-secret", "short"],
         )
         for pair in pairs:
@@ -262,7 +266,7 @@ class CheckArgsTests(unittest.TestCase):
                 flags = [*GOOD, *pair]
                 code, said = check(flags)
                 self.assertEqual(code, 1)
-                self.assertEqual(last_line(said), desmosetup_says(flags))
+                self.assertEqual(last_line(said), ribbeanssetup_says(flags))
 
     def test_release_and_branch_clash(self) -> None:
         """Both a release and a branch is refused; so is an unknown flag.

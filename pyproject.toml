@@ -1,5 +1,5 @@
 [project]
-name = "desmo"
+name = "ribbeans"
 version = "0.1.0"
 description = "A Django single-app template with an agent-driven edit/deploy loop"
 requires-python = ">=3.15"
@@ -139,7 +139,7 @@ ignore = [
     "PLR0915",  # too many statements — statement count is pipeline length, not complexity
     "PLW0603",  # global statement usage — configure_output() assigns the module-level color flags once at startup
 ]
-# The test-suite commands: the keepdb marker lives in /tmp/desmo (the
+# The test-suite commands: the keepdb marker lives in /tmp/ribbeans (the
 # established capture area, same as the d2 renders).
 "ops/testsuite.py" = [
     "S108",  # hardcoded /tmp — the TMPDIR fallback for the marker dir

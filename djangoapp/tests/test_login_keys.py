@@ -91,7 +91,7 @@ class LoginKeyTests(BaseTestCase):
 class MakeLoginLinkCommandTests(BaseTestCase):
     """`makeloginlink` end to end: command output drives a working login.
 
-    Mirrors the VM operator flow — run via `./localvm runasdesmo <inst>`,
+    Mirrors the VM operator flow — run via `./localvm runasribbeans <inst>`,
     paste the printed URL — including the failure guards shared with promotetosuperuser.
 
     - test_prints_working_one_time_url, printed URL logs the user in once

@@ -55,7 +55,7 @@ three flags and `--pi-provider`; everything else is optional.
 The installer runs the full provision (`deploy/inside-vm.sh`, all phases)
 and then runs a few self-tests.
 
-The installer finishes in the ssh session you opened, still on your terminal. The post-install script runs - see [The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup):
+The installer finishes in the ssh session you opened, still on your terminal. The post-install script runs - see [The end of the install (`ribbeanssetup`)](#the-end-of-the-install-ribbeanssetup):
 
 - the first superuser and Google, then a report: the links, and for pi
   whether it answered the test prompt;
@@ -65,11 +65,11 @@ The installer finishes in the ssh session you opened, still on your terminal. Th
 You land at the machine's prompt as debian.
 
 The login link signs you in once, then expires. A second superuser later, by
-hand — from `/srv/desmo/main`, where `./run` lives (no email/password
+hand — from `/srv/ribbeans/main`, where `./run` lives (no email/password
 signup exists, only row + one-time link):
 
 ```console
-$ cd /srv/desmo/main
+$ cd /srv/ribbeans/main
 $ ./run djangomanage createuser You Name you@example.com --superuser
 {"message": "Created user 'you' (you@example.com) + superuser/staff. login link: ./run djangomanage makeloginlink you@example.com", "created": true, "email": "you@example.com", "username": "you"}
 
@@ -84,9 +84,9 @@ The agent surface is the `pi` TUI (run as the user you ssh in as).
 Providers and models change inside pi later (`/login`, `/model`); Google
 by hand — see [Google OAuth (social login)](#google-oauth-social-login).
 
-### The end of the install (`desmosetup`)
+### The end of the install (`ribbeanssetup`)
 
-`desmosetup` runs once, at the end of the interactive install. It is the
+`ribbeanssetup` runs once, at the end of the interactive install. It is the
 only run: nothing in it asks what the machine already holds, and no
 message names the command again. Everything came on the installer's
 command line — the site's origin, the first superuser, Google, pi's
@@ -180,7 +180,7 @@ login shell gets the notice again.
 
 ## Local Development
 
-On a local incus container (instance `desmo`, Debian 13, 2 CPUs / 2G memory
+On a local incus container (instance `ribbeans`, Debian 13, 2 CPUs / 2G memory
 + 2G swap cap, no ssh anywhere — a proxy device forwards host `:8443` to
 the container's caddy) or on your machine.
 
@@ -194,8 +194,8 @@ Create the container and enter its shell (root on a blank container —
 the `debian` operator exists after install; no key setup either way):
 
 ```bash
-./localvm provision-blank desmo
-./localvm shell desmo
+./localvm provision-blank ribbeans
+./localvm shell ribbeans
 args=(
   --base-url https://localhost:8443
   --first-name Jane
@@ -218,19 +218,19 @@ and ends logged in as debian:
 [07:41:10] ==> self-tests
     units active (granian, huey, caddy, redis, postgres, backup timer)
     HTTPS smoke ok (https://localhost/)
-==> Desmo is provisioned on desmo          (green, bold)
+==> Ribbeans is provisioned on ribbeans          (green, bold)
 [07:41:12] ==> first-run setup
 …(the report: Login, Google, Pi)…
 
-debian@desmo:~$
+debian@ribbeans:~$
 ```
 
-The first run is one command — `desmosetup`, which the installer starts
+The first run is one command — `ribbeanssetup`, which the installer starts
 with its flags: the first superuser, Google and pi's key. A sign-in
 provider's login runs on the terminal; then the test prompt is tried.
 All of it is in
-[The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup). On the VM
-it is on debian's PATH; `./run` below needs `/srv/desmo/main`.
+[The end of the install (`ribbeanssetup`)](#the-end-of-the-install-ribbeanssetup). On the VM
+it is on debian's PATH; `./run` below needs `/srv/ribbeans/main`.
 
 What the install sets, with the by-hand equivalent of each:
 
@@ -238,7 +238,7 @@ What the install sets, with the by-hand equivalent of each:
     provisioner. To change it later, by hand:
 
     ```bash
-    cd /srv/desmo/main
+    cd /srv/ribbeans/main
     sudo bash deploy/inside-vm.sh set-domain https://your.domain
     ```
 
@@ -247,7 +247,7 @@ What the install sets, with the by-hand equivalent of each:
     report prints its one-time login link (24h). By hand:
 
     ```bash
-    cd /srv/desmo/main
+    cd /srv/ribbeans/main
     ./run djangomanage createuser Jane Doe jane@example.com --superuser --if-absent
     ./run djangomanage makeloginlink jane@example.com --minutes 1440
     ```
@@ -256,7 +256,7 @@ What the install sets, with the by-hand equivalent of each:
     `--google-secret` are stored. By hand:
 
     ```bash
-    cd /srv/desmo/main && ./run djangomanage addoauth google <client_id> <client_secret>
+    cd /srv/ribbeans/main && ./run djangomanage addoauth google <client_id> <client_secret>
     ```
 
 4. **AI provider** — `--pi-provider` and, for a key provider, `--pi-key`:
@@ -281,11 +281,11 @@ a published GitHub repo instead (`--ref <tag|branch>` picks the ref —
 push first, then gate). Either way loopback-only:
 
 ```console
-$ ./localvm provision-full desmo
+$ ./localvm provision-full ribbeans
 
 ...
 ...
-==> incus launch desmo (debian 13, incusbr0 NAT, 2 CPUs / 2G memory + 2G swap cap) — blank
+==> incus launch ribbeans (debian 13, incusbr0 NAT, 2 CPUs / 2G memory + 2G swap cap) — blank
     https forward: host https://localhost:8443 → container :443 (proxy device)
 ==> payload from the LOCAL working tree (git ls-files + deploy/inside-vm.sh)
 ...
@@ -293,7 +293,7 @@ $ ./localvm provision-full desmo
 ==> [11/11] start services
 PROVISION OK (local)
 
-The container 'desmo' is up — the proxy device is attached. Browse:
+The container 'ribbeans' is up — the proxy device is attached. Browse:
   https://localhost:8443/        (internal CA — accept the warning)
 ```
 
@@ -303,13 +303,13 @@ superuser, Google or pi's key. Run it yourself, with the installer's
 flags — it is on debian's PATH, so there is nothing to cd into:
 
 ```console
-debian@desmo:~$ desmosetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai
+debian@ribbeans:~$ ribbeanssetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai
 ```
 
 The key from `--pi-key` is stored for pi (a sign-in provider's login
 runs here instead), then the test prompt's result is shown. What it does
 is in
-[The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup). By hand
+[The end of the install (`ribbeanssetup`)](#the-end-of-the-install-ribbeanssetup). By hand
 inside pi: [Pi setup](#pi-setup-provider-auth--model-one-time).
 
 Everything else — access via the proxy device, secrets, the scratch edit
@@ -349,12 +349,12 @@ To create test users:
   TUI
   edits a throwaway `scratch/` copy of the repo; you review, then
   `deployscratch` checks + deploys to `main/` (server auto-reloads). Start it with
-  `./run pi` — in the container, `./localvm shell desmo` (debian)
+  `./run pi` — in the container, `./localvm shell ribbeans` (debian)
   then `pi`. See
   [Edit → test → deploy workflow](#edit--test--deploy-workflow).
 - **Async tasks + cron (Huey)** — Redis-backed background tasks and scheduled
   jobs via `huey.contrib.djhuey` (reusing the same Redis as the error rate
-  limiter), run by the `desmo_huey` systemd unit on the VM. The reference
+  limiter), run by the `ribbeans_huey` systemd unit on the VM. The reference
   app ships a daily "Fact of the Day" cron as the example (`docs/reference/`).
 - **Nightly DB backups (same machine)** — automated physical Postgres backups
   ([pgbackrest](https://pgbackrest.org/), apt-installed) into a plain,
@@ -400,7 +400,7 @@ To create test users:
 
 ## VM (test server)
 
-The whole loop can run on a Linux container (incus, instance `desmo`)
+The whole loop can run on a Linux container (incus, instance `ribbeans`)
 instead of your local machine; the workstation becomes just a browser.
 This is the LOCAL test container: built from the local working tree by
 default (loopback-only, no domain) — the published-ref + domain path is
@@ -421,21 +421,21 @@ set after provision is the site's origin: `set-domain`, by hand, rewrites
    stores — `--pi-key` is written there, or an account login runs. The
    startup model is pi's own pick (by hand: `/login`, `/model` + Ctrl+S —
    see [Pi setup](#pi-setup-provider-auth--model-one-time)).
-- Database names are fixed (`desmo_db`/`desmo_user` from the env values) — one
-  app per VM by design.
+ - Database names are fixed (`ribbeans_db`/`ribbeans_user` from the env values)
+   — one app per VM by design.
 
 Then one command builds everything (2G memory cap, postgres + redis
-localhost-only, caddy TLS, `/srv/desmo/main` (a `scratch/` sibling appears
+localhost-only, caddy TLS, `/srv/ribbeans/main` (a `scratch/` sibling appears
 when you run `./run createscratch` there), systemd units
-`desmo_granian` + `desmo_huey` under the **less powerful `desmo` user** — huey
-always enabled, `HUEY_WORKERS` ≥ 1 enforced at provisioning). The
-incus instance is named `desmo`; the operator + agent user is the
+`ribbeans_granian` + `ribbeans_huey` under the **less powerful `ribbeans` user**
+— huey always enabled, `HUEY_WORKERS` ≥ 1 enforced at provisioning). The
+incus instance is named `ribbeans`; the operator + agent user is the
 image's default cloud user (`debian`; created + granted passwordless sudo
 on container images, cloud-init's grant on VMs) and gets the `pi`
 launcher on its PATH:
 
 ```bash
-./localvm provision-full desmo   # builds and prints access + login steps
+./localvm provision-full ribbeans   # builds and prints access + login steps
 ```
 
 One hostname, one port — an incus proxy device attached by provision
@@ -446,37 +446,37 @@ The internal-CA cert means a click-through warning (the supported mode):
 
   Login is Google OAuth (localhost is Google's dev redirect exception):
   register `https://localhost:8443/accounts/google/login/callback/` in the
-  Google console. `desmosetup` stores the credentials and prints the
+  Google console. `ribbeanssetup` stores the credentials and prints the
   first superuser's link; by hand, store them on the container —
 
   ```bash
-  cd /srv/desmo/main && ./run djangomanage addoauth google <client_id> <secret>
+  cd /srv/ribbeans/main && ./run djangomanage addoauth google <client_id> <secret>
   ```
 
   — or issue a one-time link for an existing user (single use, 15-min
   expiry), then `promotetosuperuser <email>` to unlock admin pages:
 
   ```bash
-  ./localvm runasdesmo desmo ./run djangomanage makeloginlink <email>
+  ./localvm runasribbeans ribbeans ./run djangomanage makeloginlink <email>
   ```
 
 **Everything else happens in the container**: `./run createscratch` → `pi`
-(from `./localvm shell desmo`) edits `scratch/` →
+(from `./localvm shell ribbeans`) edits `scratch/` →
 `./run deployscratch` (checks + deploy; migrate + service restarts when
 backend changed, collectstatic when the bundle changed — frontend/docs-only
 diffs take a lint/build + d2-check fast path). Before the first
 `pi`, do the one-time provider auth + model setup —
 [Pi setup](#pi-setup-provider-auth--model-one-time). The env on the
 container is a single file all services share
-(`/etc/credentials/desmo/.env.vm`, staged from the tracked
+(`/etc/credentials/ribbeans/.env.vm`, staged from the tracked
 `deploy/template.env.txt` + the minted machine secrets).
 
 Provisioning is **build-or-destroy**: it refuses when the container exists —
-to apply changes, delete and rebuild (`./localvm backup desmo <message>` first if you
-want a rewind point; `./localvm rewind desmo <name>` restores the whole machine).
+to apply changes, delete and rebuild (`./localvm backup ribbeans <message>` first if you
+want a rewind point; `./localvm rewind ribbeans <name>` restores the whole machine).
 
 ```bash
-./localvm delete desmo      # incus delete -f — destructive, no backup step; one already gone counts as deleted
+./localvm delete ribbeans      # incus delete -f — destructive, no backup step; one already gone counts as deleted
 ```
 
 The container's `.git` is its own history — copy anything you need off it
@@ -488,7 +488,7 @@ The container's `.git` is its own history — copy anything you need off it
 The install stores `--pi-key` for pi (or runs an account sign-in) and
 tries the test prompt; the report states the result and the command to
 fix it — see
-[The end of the install (`desmosetup`)](#the-end-of-the-install-desmosetup).
+[The end of the install (`ribbeanssetup`)](#the-end-of-the-install-ribbeanssetup).
 These are the same steps by hand.
 
 1. **Get an API key** from a supported provider — Z.AI is the first
@@ -508,7 +508,7 @@ These are the same steps by hand.
    `pi --print 'Reply with just: ok' --no-session`: pi answers `ok` only
    once its credential is usable. The install already ran it once and
    printed `Passed` or `Failed`. pi picks its own model: for Z.AI
-   `glm-5.3` at `high` today. To choose another one, do it inside pi —
+   `glm-5.3` at `low` today. To choose another one, do it inside pi —
    the steps are below.
 
 ### By hand, inside pi
@@ -538,10 +538,9 @@ and a footer reading `unknown` mean no provider is set up yet:
     ![pi /model — typing fla filters to glm-5.3-flash](docs/screenshots/pi/pi-model.png)
 
 3. **Thinking level**: `/thinking` opens the picker for the current
-   model → **high** → **Ctrl+S** sets it as the startup default. On
-   Z.AI pi's default level is already **high**; Shift+Tab
-   cycles thinking levels in-session, and a one-off override rides
-   `pi --model <provider/model>`.
+   model → **high** → **Ctrl+S** sets it as the startup default (the
+   Z.AI models ship at **low**). Shift+Tab cycles thinking levels
+   in-session, and a one-off override rides `pi --model <provider/model>`.
 
     ![pi /thinking — selecting high](docs/screenshots/pi/pi-thinking-select.png)
 
@@ -572,7 +571,7 @@ Both flags left off means Google sign-in is not set, and the report names
 the by-hand command below:
 
 ```text
-Google login not set. You may run `cd /srv/desmo/main && ./run djangomanage addoauth google <client_id> <secret>`
+Google login not set. You may run `cd /srv/ribbeans/main && ./run djangomanage addoauth google <client_id> <secret>`
 ```
 
 Credentials live in the database, not in settings or `.env`. The same
@@ -606,13 +605,13 @@ There is no email/password signup flow (Google login, once configured, is the
 only self-serve one) and (in dev) possibly no Google login yet — sign in by
 issuing a one-time link for an existing user.
 
-On the machine, `desmosuperuserloginlink` prints the oldest superuser's
+On the machine, `ribbeanssuperuserloginlink` prints the oldest superuser's
 name, email and one-time link (24 hours, single use) — and creates
-nothing: `desmosetup` created the first superuser. Later superusers are
+nothing: `ribbeanssetup` created the first superuser. Later superusers are
 ignored: the oldest is always the one served (example values):
 
 ```console
-$ desmosuperuserloginlink
+$ ribbeanssuperuserloginlink
 Superuser: Jane Doe (jane@example.com)
 Login link — valid 24 hours, single use:
 
@@ -624,9 +623,9 @@ Open it in your browser to sign in.
 With no superuser on the machine, it says how to make one and exits 1:
 
 ```console
-$ desmosuperuserloginlink
+$ ribbeanssuperuserloginlink
 No superuser exists. Create one by hand, then run this again:
-  cd /srv/desmo/main && ./run djangomanage createuser <first> <last> <email> --superuser
+  cd /srv/ribbeans/main && ./run djangomanage createuser <first> <last> <email> --superuser
 ```
 
 By hand, for any existing user (e.g. one created with `createuser`):
@@ -860,9 +859,9 @@ fan-out as its own task — push-service HTTP never runs inline in a request.
 
 App/dev via the `run` script (test suites + agent on the dev machine; the
 web app itself runs only on the VM/container): `init`,
-`pi`, the first-run commands — `desmosetup` (first superuser, Google
+`pi`, the first-run commands — `ribbeanssetup` (first superuser, Google
 login and a report of the commands that follow) and
-`desmosuperuserloginlink` (a fresh login link) — `test`,
+`ribbeanssuperuserloginlink` (a fresh login link) — `test`,
 `typecheck`, `lintfix`, `playwrighttest`, `screenshots`, `checkframework1`,
 `checkframework2`, `checkmarkdownd2`, `createscratch`, `checkscratch`,
 `deployscratch`, `cleanscratch`, `postdeploychecks`, `backupdb`,
@@ -876,15 +875,16 @@ User/management commands (via the passthrough):
 (one JSON line, with the redirect URI to register).
 
 Test-VM lifecycle via `localvm` (root; every command names its instance —
-`volatile-test-machine` is checkframework2's disposable one, `desmo` the persistent local one):
+`volatile-test-machine` is checkframework2's disposable one, `ribbeans` the persistent local one):
 `./localvm provision-blank <inst> [--release …]` (launch-only, for the curl|bash install),
 `./localvm provision-full <inst> [--repo <url>] [--ref <tag|branch>]` (default:
 the local working tree; `--repo` runs the curl|bash for you — published),
 `./localvm delete <inst>`, `./localvm shell <inst>`,
 `./localvm backup <inst> <message…>` / `rewind <inst> <snap>`,
 `./localvm portforward <inst>`,
-`./localvm runasdesmo <inst> <cmd…>` (the sanctioned hop for commands
-that must run as the desmo user, e.g. file-writing `pg_hardstorage`).
+`./localvm runasribbeans <inst> <cmd…>` (the sanctioned hop for commands
+that must run as the ribbeans user, e.g. the file-writing
+`./run djangomanage collectstatic`).
 
 
 ## Logging
@@ -954,13 +954,13 @@ under `/static/djangoapp/` so they never reach clients.
 ### Searching captured errors
 
 Backend errors, huey failures, and frontend-reported errors are all captured
-as NDJSON in the journals (`desmo_granian`, `desmo_huey`) and can be queried with
+as NDJSON in the journals (`ribbeans_granian`, `ribbeans_huey`) and can be queried with
 [miller](https://miller.readthedocs.io) (`mlr`) straight off `journalctl` —
 streaming, no intermediate files. Inside the VM:
 
 ```bash
 # every error for one user — backend AND frontend, both units in one pass
-journalctl -u desmo_granian.service -u desmo_huey.service -o cat --since=-1h \
+journalctl -u ribbeans_granian.service -u ribbeans_huey.service -o cat --since=-1h \
   | grep '^{' \
   | mlr --jsonl filter '$level=="error" || $source=="client"' \
     then filter '$username=="<username>"' \
@@ -975,40 +975,40 @@ in `docs/errors/` — is in [docs/logging.md](docs/logging.md).
 ## Layout — what the VM (and provisioning) creates
 
 One tree, rooted at `/` of the test VM — everything provisioning
-creates/touches. `/srv/desmo/main` is this repo (deploy/install.sh's
+creates/touches. `/srv/ribbeans/main` is this repo (deploy/install.sh's
 clone-built tarball lands it, phase 2). The phase-by-phase version (who
 creates what, when) lives in `deploy/inside-vm.sh`'s header.
 
 ```text
 /                              the test VM — everything provisioning creates/touches
 ├── etc/
-│   ├── credentials/desmo/.env.vm   THE env file — every unit + ./run source it
-│   │                               (the tracked deploy/template.env.txt + minted
-│   │                               secrets; root:desmo 640)
+│   ├── credentials/ribbeans/.env.vm      THE env file — every unit + ./run source it
+│   │                                     (the tracked deploy/template.env.txt + minted
+│   │                                     secrets; root:ribbeans 640)
 │   ├── systemd/system/
-│   │   ├── desmo_granian.service   web server (ASGI via uv, User=desmo)
-│   │   ├── desmo_huey.service      background/cron tasks (User=desmo)
-│   │   ├── desmo_pgbackrest.service   nightly DB backup shim (fires
-│   │   │                                `./run backupdb` — the logic lives in ./run)
-│   │   └── desmo_pgbackrest.timer     fires it 00:00 UTC (Persistent
-│   │                                    catch-up after downtime)
-│   ├── pgbackrest/pgbackrest.conf  stanza `desmo` → the dbbackups/ repo
+│   │   ├── ribbeans_granian.service      web server (ASGI via uv, User=ribbeans)
+│   │   ├── ribbeans_huey.service         background/cron tasks (User=ribbeans)
+│   │   ├── ribbeans_pgbackrest.service   nightly DB backup shim (fires
+│   │   │                                 `./run backupdb` — the logic lives in ./run)
+│   │   └── ribbeans_pgbackrest.timer     fires it 00:00 UTC (Persistent
+│   │                                     catch-up after downtime)
+│   ├── pgbackrest/pgbackrest.conf      stanza `ribbeans` → the dbbackups/ repo
 │   ├── caddy/
-│   │   ├── Caddyfile               stock config + the "import sites/*.caddy" line
-│   │   └── sites/desmo.caddy       the app's TLS site — loopback :443 + /static/*
-│   ├── redis/redis.conf            stock config + the maxmemory/noeviction block
-│   ├── sysctl.d/99-swap.conf       swappiness (with /swapfile + the fstab line)
-│   └── profile.d/pi.sh             login notice for debian (from deploy/pi-notice.sh)
+│   │   ├── Caddyfile                   stock config + the "import sites/*.caddy" line
+│   │   └── sites/ribbeans.caddy          the app's TLS site — loopback :443 + /static/*
+│   ├── redis/redis.conf                stock config + the maxmemory/noeviction block
+│   ├── sysctl.d/99-swap.conf           swappiness (with /swapfile + the fstab line)
+│   └── profile.d/pi.sh                 login notice for debian (from deploy/pi-notice.sh)
 ├── usr/local/bin/
 │   ├── pi                         the agent launcher (baked from deploy/pi.sh —
 │   │                               pure delegation to ./run pi; shadows npm's pi)
-│   ├── desmosetup,               the first-run commands (installed from deploy/*.sh,
-│   │   desmosuperuserloginlink   same delegation: the first superuser and Google from the
-│   │                             installer's flags, and the report; a fresh login link)
+│   ├── ribbeanssetup,             the first-run commands (installed from deploy/*.sh,
+│   │   ribbeanssuperuserloginlink same delegation: the first superuser and Google from the
+│   │                              installer's flags, and the report; a fresh login link)
 │   ├── uv, uvx                    system-wide uv (python envs, on every user's PATH)
 │   ├── pgbackrest                 DB backup tool (apt; plain-file repo)
 │   └── fd                         symlink → fdfind (Debian's binary name)
-├── srv/desmo/
+├── srv/ribbeans/
 │   ├── main/                      THIS REPO, seeded from the tracked tree (own git
 │   │   │                          repo; first commit = provisioned baseline)
 │   │   ├── run                    command dispatcher (`./run <cmd>`)
@@ -1041,12 +1041,12 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 │   └── scratch/                   throwaway agent edit copy (createscratch/deployscratch)
 ├── usr/local/share/playwright-browsers/
 │                                  one shared browser cache for all users (outside
-│                                  /srv/desmo: localvm copies .vmcache/ in)
-├── var/lib/postgresql/            desmo_db + desmo_db_test (role desmo_user) — the
+│                                  /srv/ribbeans: localvm copies .vmcache/ in)
+├── var/lib/postgresql/            ribbeans_db + ribbeans_db_test (role ribbeans_user) — the
 │                                  databases provisioning creates from the env values
-├── home/desmo                     the less-powerful service user's home (runs the units)
+├── home/ribbeans                 the less-powerful service user's home (runs the units)
 └── also on PATH: node 24 LTS (NodeSource apt) + the pi CLI (npm -g) — the operator is
-   the default cloud user (debian), member of group desmo, full sudo
+   the default cloud user (debian), member of group ribbeans, full sudo
 ```
 
 ## Testing

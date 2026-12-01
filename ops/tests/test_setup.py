@@ -1,4 +1,4 @@
-"""Tests for ops/setup.py — the desmosetup command.
+"""Tests for ops/setup.py — the ribbeanssetup command.
 
 No terminal: tests script the steps and pi's registry, then read what
 run_first() prints.
@@ -39,21 +39,21 @@ ZAI = piauth.Provider(id="zai", uses_api_key=True)
 CODEX = piauth.Provider(id="openai-codex", uses_oauth=True)
 CATALOG = [ZAI, CODEX]
 JANE = superuserloginlink.Superuser(first="Jane", last="Doe", email="jane@example.com")
-LINK = "https://desmo.example/login-with-secret/abc/"
-CALLBACK = "https://desmo.example/accounts/google/login/callback/"
+LINK = "https://ribbeans.example/login-with-secret/abc/"
+CALLBACK = "https://ribbeans.example/accounts/google/login/callback/"
 CLIENT_ID = "1234567890-abc123.apps.googleusercontent.com"
 SECRET = "GOCSPX-" + "x" * 30
 SIGN_IN = "pi auth login zai --api-key"
 CHECK = "pi --print 'Reply with just: ok' --no-session"
 FLAGS = {
-    "--base-url": "https://desmo.example",
+    "--base-url": "https://ribbeans.example",
     "--first-name": "Jane",
     "--last-name": "Doe",
     "--email": "jane@example.com",
     "--pi-provider": "zai",
 }
 ARGS = setup.InstallArgs(
-    homepage="https://desmo.example",
+    homepage="https://ribbeans.example",
     first="Jane",
     last="Doe",
     email="jane@example.com",
@@ -61,7 +61,7 @@ ARGS = setup.InstallArgs(
 )
 WITH_GOOGLE = replace(ARGS, google_key=CLIENT_ID, google_secret=SECRET)
 VALUES = setup.StepValues(
-    homepage="https://desmo.example",
+    homepage="https://ribbeans.example",
     first="Jane",
     last="Doe",
     email="jane@example.com",
@@ -84,7 +84,7 @@ def argv(**changes: str) -> list[str]:
 def outcome(google: googleoauth.GoogleStatus) -> setup.StepsOutcome:
     """Return a StepsOutcome for Jane with the given Google part."""
     return setup.StepsOutcome(
-        superuser=JANE, link=LINK, homepage="https://desmo.example", google=google
+        superuser=JANE, link=LINK, homepage="https://ribbeans.example", google=google
     )
 
 
@@ -285,7 +285,7 @@ class ReportTests(unittest.TestCase):
             report(SET),
             "Login\n"
             f"  Login link for Jane Doe: {LINK}\n"
-            "  Homepage link: https://desmo.example\n"
+            "  Homepage link: https://ribbeans.example\n"
             "\n"
             "Google\n"
             "  Google login is set\n"
@@ -399,7 +399,7 @@ class ReportTests(unittest.TestCase):
         painted = report(SET, color=True).split("\n")
         self.assertEqual(painted[0], f"{bold}Login{setup.RESET}")
         self.assertEqual(painted[1], f"{green}  Login link for Jane Doe: {LINK}{setup.RESET}")
-        self.assertEqual(painted[2], "  Homepage link: https://desmo.example")
+        self.assertEqual(painted[2], "  Homepage link: https://ribbeans.example")
         self.assertEqual(painted[4], f"{bold}Google{setup.RESET}")
         self.assertEqual(painted[6], f"{green}    Authorized redirect URL: {CALLBACK}{setup.RESET}")
         self.assertEqual(painted[8], f"{bold}Pi{setup.RESET}")
@@ -740,7 +740,7 @@ class ArgsTests(unittest.TestCase):
         """
         found = setup.parse_args(
             [
-                *argv(**{"--base-url": "https://desmo.example /"}),
+                *argv(**{"--base-url": "https://ribbeans.example /"}),
                 "--google-key",
                 CLIENT_ID,
                 "--google-secret",
@@ -788,7 +788,11 @@ class ArgsTests(unittest.TestCase):
 
         - the hint names the shape
         """
-        for origin in ("http://desmo.example", "desmo.example", "https://desmo.example/path"):
+        for origin in (
+            "http://ribbeans.example",
+            "ribbeans.example",
+            "https://ribbeans.example/path",
+        ):
             with self.subTest(origin=origin):
                 self.assertEqual(
                     self.refusal(argv(**{"--base-url": origin})),
@@ -848,7 +852,7 @@ class ArgsTests(unittest.TestCase):
         - a bad secret names --google-secret
         """
         self.assertEqual(
-            self.refusal([*argv(), "--google-key", "desmo.example", "--google-secret", SECRET]),
+            self.refusal([*argv(), "--google-key", "ribbeans.example", "--google-secret", SECRET]),
             f"--google-key: {googleoauth.CLIENT_ID_HINT}",
         )
         self.assertEqual(
@@ -861,7 +865,7 @@ class ArgsTests(unittest.TestCase):
 
         - nothing of the first run starts
         """
-        missing = ["--base-url", "https://desmo.example"]
+        missing = ["--base-url", "https://ribbeans.example"]
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(SystemExit, r"^2$"):
             setup.parse_args(missing)
         unknown = [*argv(), "--token", "abc123"]
@@ -870,7 +874,7 @@ class ArgsTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
-    """The command behind ``./run desmosetup``.
+    """The command behind ``./run ribbeanssetup``.
 
     Tests parse flags with the command's own parser and stand in for the first run.
 
@@ -897,7 +901,7 @@ class CommandTests(unittest.TestCase):
     def test_help_lists_the_eight_flags(self) -> None:
         """The command's help carries the installer's eight flags.
 
-        - the dispatcher's parser is the one ``./run desmosetup --help`` prints
+        - the dispatcher's parser is the one ``./run ribbeanssetup --help`` prints
         """
         out = io.StringIO()
         with (

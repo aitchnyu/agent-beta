@@ -18,7 +18,7 @@ from djangoapp.logging import configure_logging, json_formatter
 # Environment comes from the caller, not python-dotenv: dev processes are
 # launched via ./run (which shell-sources .env: `set -a; . ./.env; set +a`),
 # and on the VM every systemd unit carries
-# EnvironmentFile=/etc/credentials/desmo/.env.vm (single fixed app).
+# EnvironmentFile=/etc/credentials/ribbeans/.env.vm (single fixed app).
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -338,12 +338,12 @@ VAPID_PRIVATE_KEY = os.environ["VAPID_PRIVATE_KEY"]
 
 # Huey — Redis-backed background tasks + cron. Reuses REDIS_URL (shared with the
 # client-error rate limiter, djangoapp/views/client_errors.py). `immediate` is
-# False: enqueued tasks run via the consumer (the VM's desmo_huey.service), and
+# False: enqueued tasks run via the consumer (the VM's ribbeans_huey.service), and
 # tests call the model classmethod or `task.call_local()` directly (no consumer).
 # `utc: False` so crontab times are local TIME_ZONE.
 HUEY = {
     "huey_class": "huey.RedisHuey",
-    "name": "desmo",
+    "name": "ribbeans",
     "results": False,
     "store_none": False,
     "immediate": False,

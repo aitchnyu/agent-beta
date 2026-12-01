@@ -1,6 +1,6 @@
 ---
 name: reviewer-image
-description: Read-only judge of rendered d2 rasters BY EYE — the fence<N>.png files checkmarkdownd2 writes under /tmp/desmo — ONE pass on fresh final renders, spawned with the fleet at the coder's first green batch, or directly on doc-only work
+description: Read-only judge of rendered d2 rasters BY EYE — the fence<N>.png files checkmarkdownd2 writes under /tmp/ribbeans — ONE pass on fresh final renders, spawned with the fleet at the coder's first green batch, or directly on doc-only work
 tools: read, grep, ls, find
 ---
 

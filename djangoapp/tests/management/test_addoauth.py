@@ -17,7 +17,7 @@ class AddOAuthCommandTests(BaseTestCase):
     scope/auth params land on one ``SocialApp`` row linked to SITE_ID,
     re-running updates in place, and provider ids not enabled in
     INSTALLED_APPS are rejected with the enabled ids named. The answer
-    is one JSON line — ``desmosetup`` parses it for its report.
+    is one JSON line — ``ribbeanssetup`` parses it for its report.
 
     - test_creates_socialapp_with_google_defaults, addoauth google writes creds + defaults + link
     - test_rerun_updates_in_place, second run with new creds updates the single row, no duplicate

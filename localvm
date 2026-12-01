@@ -1,12 +1,12 @@
 #!/bin/bash
 # localvm — the LOCAL test containers' single HOST-side interface: run
-# from the repo on your machine. (In-container, the desmo hop is
-# `sudo -u desmo -H` with /srv/desmo/main as cwd — `./run` sources the
+# from the repo on your machine. (In-container, the ribbeans hop is
+# `sudo -u ribbeans -H` with /srv/ribbeans/main as cwd — `./run` sources the
 # credentials env itself.)
 #
 # Every command names its instance (convention: `volatile-test-machine`
 # is the disposable instance checkframework2 owns — never put state in it;
-# every other name, like `desmo`, persists). Incus names: alphanumerics +
+# every other name, like `ribbeans`, persists). Incus names: alphanumerics +
 # hyphens only (no underscores).
 #
 # ── Host: provision ────────────────────────────────────────────────────
@@ -29,7 +29,7 @@
 # ./localvm provision-blank <inst> [--release N] [--no-forward]
 #   Launch the empty container (debian, 2G memory cap); prints the
 #   installer line. Refuses an existing instance. The repo's .vmcache/
-#   is copied in first (see Caches), under a desmo user created for it.
+#   is copied in first (see Caches), under a ribbeans user created for it.
 # ── Host: caches ──────────────────────────────────────────────────────
 # .vmcache/ in the repo (git-ignored, ~1.2G when warm) holds what every
 # provision would otherwise download: apt's archives, uv's and npm's
@@ -45,7 +45,7 @@
 # ./localvm portforward <inst>      point host :8443 at <inst>'s caddy —
 #                                     the only forward, moved off any
 #                                     other instance first
-# ./localvm runasdesmo <inst> <cmd…>  one command as the desmo user
+# ./localvm runasribbeans <inst> <cmd…> one command as the ribbeans user
 #
 # ── Host: machine state (snapshots = backups) ──────────────────────────
 # ./localvm backup <inst> <message…>
@@ -53,11 +53,11 @@
 # ./localvm rewind <inst> <snapshot-name>
 #   In-place restore (incus snapshot restore).
 #
-# ── The desmo hop ───────────────────────────────────────────────────────
-# ./localvm runasdesmo <inst> <cmd…>
-#   One command as the desmo service user, in <inst>: env sourced, repo
+# ── The ribbeans hop ────────────────────────────────────────────────────
+# ./localvm runasribbeans <inst> <cmd…>
+#   One command as the ribbeans service user, in <inst>: env sourced, repo
 #   cwd — the admin commands in README § VM (e.g. the one-time login
-#   link: runasdesmo desmo ./run djangomanage makeloginlink <email>).
+#   link: runasribbeans ribbeans ./run djangomanage makeloginlink <email>).
 
 set -euo pipefail
 
@@ -66,14 +66,14 @@ deploy_dir="$repo_dir/deploy"
 image_family="images:debian"      # + /$release at launch
 cache_dir="$repo_dir/.vmcache"    # the shared caches (git-ignored)
 # name:container path[:owner] — each copies $cache_dir/<name> in. An
-# owner takes the tree; the rest lands as root's. desmo's and root's npm
-# caches stay apart: what desmo writes must never be read by root.
+# owner takes the tree; the rest lands as root's. ribbeans's and root's npm
+# caches stay apart: what ribbeans writes must never be read by root.
 _cache_copies=(
   "apt:/var/cache/apt/archives"
-  "uv:/home/desmo/.cache/uv:desmo"
-  "npm:/home/desmo/.npm:desmo"
+  "uv:/home/ribbeans/.cache/uv:ribbeans"
+  "npm:/home/ribbeans/.npm:ribbeans"
   "npm-root:/root/.npm"
-  "playwright:/usr/local/share/playwright-browsers:desmo"
+  "playwright:/usr/local/share/playwright-browsers:ribbeans"
 )
 
 usage() {
@@ -81,7 +81,7 @@ usage() {
   echo "  provision-full <inst> [--repo <url>] [--ref <ref>] [--release N] [--no-forward]" >&2
   echo "  provision-blank <inst> [--release N] [--no-forward]" >&2
   echo "  delete <inst> | shell <inst> | portforward <inst>" >&2
-  echo "  runasdesmo <inst> <command…>" >&2
+  echo "  runasribbeans <inst> <command…>" >&2
   echo "  backup <inst> <message…> | rewind <inst> <snapshot>" >&2
   [[ -n "${1:-}" ]] && echo "  $1" >&2
   exit 1
@@ -143,9 +143,9 @@ provision-full runs unattended and skips the first-run setup. In that
 shell, run it once, as debian — the installer's flags. --pi-key is stored
 for pi; a sign-in provider's login runs there. Then the report says
 whether pi answered the test prompt:
-  desmosetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai --pi-key <key>
+  ribbeanssetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai --pi-key <key>
 A one-time link for an existing user:
-  ./localvm runasdesmo $1 ./run djangomanage makeloginlink <email>
+  ./localvm runasribbeans $1 ./run djangomanage makeloginlink <email>
 EOF
 }
 
@@ -274,9 +274,9 @@ provision-blank() {
     fi
     sleep 1
   done
-  # Two caches land under /home/desmo, so the user comes first: the
-  # installer's phase 1 then skips useradd (id desmo succeeds).
-  incus exec "$instance" -- sh -c 'id desmo >/dev/null 2>&1 || useradd --create-home --shell /bin/bash desmo'
+  # Two caches land under /home/ribbeans, so the user comes first: the
+  # installer's phase 1 then skips useradd (id ribbeans succeeds).
+  incus exec "$instance" -- sh -c 'id ribbeans >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ribbeans'
   _copy_caches "$instance"
   [ "$forward" = "yes" ] && portforward "$instance"
 
@@ -316,7 +316,7 @@ _ship_local_payload() { # <instance>
   # -C: the manifest is repo-relative — read the files from the repo, not
   # from wherever localvm was invoked (mirrors install.sh's -C "$clone_dir").
   (cd "$repo_dir" && git ls-files -z) | tar czf - --null -C "$repo_dir" -T - \
-    | incus exec "$1" -- sh -c 'cat > /tmp/desmo-seed.tgz'
+    | incus exec "$1" -- sh -c 'cat > /tmp/ribbeans-seed.tgz'
   incus exec "$1" -- sh -c 'cat > /tmp/inside-vm.sh' < "$deploy_dir/inside-vm.sh"
 }
 
@@ -410,18 +410,18 @@ shell() { # <instance>
   exec incus exec "$instance" -- bash
 }
 
-# One command as the desmo service user, in the named instance. The
+# One command as the ribbeans service user, in the named instance. The
 # env/cwd/PATH dance lives HERE, in one named place (never re-typed at
-# call sites): any command, run from /srv/desmo/main with the credentials
+# call sites): any command, run from /srv/ribbeans/main with the credentials
 # env sourced — the admin commands in README § VM (e.g. the one-time
-# login link: runasdesmo desmo ./run djangomanage makeloginlink <email>).
-runasdesmo() { # <instance> <command…>
-  [ -n "${1:-}" ] || usage "runasdesmo needs an instance name"
+# login link: runasribbeans ribbeans ./run djangomanage makeloginlink <email>).
+runasribbeans() { # <instance> <command…>
+  [ -n "${1:-}" ] || usage "runasribbeans needs an instance name"
   local instance="$1"
   shift
-  [ $# -gt 0 ] || usage "runasdesmo needs a command"
-  incus exec "$instance" -- sudo -u desmo -H \
-    bash -c 'set -a; . /etc/credentials/desmo/.env.vm; set +a; cd /srv/desmo/main || exit 1; exec "$@"' desmo "$@"
+  [ $# -gt 0 ] || usage "runasribbeans needs a command"
+  incus exec "$instance" -- sudo -u ribbeans -H \
+    bash -c 'set -a; . /etc/credentials/ribbeans/.env.vm; set +a; cd /srv/ribbeans/main || exit 1; exec "$@"' ribbeans "$@"
 }
 
 # Snapshot stamps carry seconds — two backups on one instance in the same
@@ -464,5 +464,5 @@ fi
 # MAINTAIN-CONSISTENCY vm-payload — the payload contract lives in
 # deploy/inside-vm.sh and has TWO manufacturers: deploy/install.sh (from a
 # published clone) and this file's _ship_local_payload (from the working
-# tree). Both write /tmp/inside-vm.sh + /tmp/desmo-seed.tgz; install.sh's
+# tree). Both write /tmp/inside-vm.sh + /tmp/ribbeans-seed.tgz; install.sh's
 # repo_url stays the single source of the repo identity.

@@ -4,7 +4,7 @@ Applied to the app frontend: **option A** (v2 colorblind-safe ladder). Dark mode
 `prefers-color-scheme` setting (`$color-mode-type: media-query`).
 
 A worked example for building a Bootstrap color theme: six golden primary options, each with a full
-light + dark token set. Palette sheet: [`desmodium-theme.svg`](./desmodium-theme.svg).
+light + dark token set. Palette sheet: [`ribbeans-theme.svg`](./ribbeans-theme.svg).
 
 ## Wheel alignment
 
@@ -77,7 +77,7 @@ Body `#ffffff`, border `#d8d2c0`, muted `#6b6656`, focus ring `#a4b83a`.
 
 Derived from this theme and shipped with the app:
 
-- logo — [`desmodium-logo.svg`](./desmodium-logo.svg)
+- logo — [`ribbeans-logo.svg`](./ribbeans-logo.svg)
 - favicon — `djangoapp/static/favicon.svg` (gold leaf on the deep-gold badge, linked from every
   shell template)
 - home-button icon — `frontend/src/system/icons/leaf.svg`

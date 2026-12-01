@@ -1,11 +1,11 @@
 r"""gate — checkframework2's in-container acceptance battery.
 
 TESTING ONLY — no operator surface lives here (that's localvm's
-runasdesmo, host-side). Runs INSIDE the container as ROOT, after the
+runasribbeans, host-side). Runs INSIDE the container as ROOT, after the
 host (run's checkframework2) provisioned the instance fresh:
 
     incus exec volatile-test-machine -- \\
-      sudo bash -c 'cd /srv/desmo/main && uv run --no-sync python -m ops.checkframework2'
+      sudo bash -c 'cd /srv/ribbeans/main && uv run --no-sync python -m ops.checkframework2'
 
 Called by exactly one thing; the host checks only the exit code, output
 streams to the operator. One linear body, read top to bottom: refuse
@@ -34,9 +34,9 @@ from ops import shell
 from ops.scratch import step_banner
 
 GATE_BASE = "https://localhost"
-MAIN_DIR = Path("/srv/desmo/main")
-SCRATCH_DIR = Path("/srv/desmo/scratch")
-CREDS_ENV = Path("/etc/credentials/desmo/.env.vm")
+MAIN_DIR = Path("/srv/ribbeans/main")
+SCRATCH_DIR = Path("/srv/ribbeans/scratch")
+CREDS_ENV = Path("/etc/credentials/ribbeans/.env.vm")
 OP_USER = "debian"  # provisioning (inside-vm.sh) names the same user
 
 # curl -k equivalent: the loopback site's internal CA is the supported mode.
@@ -53,33 +53,33 @@ def die(what: str) -> NoReturn:
     shell.die(f"FAILED: {what}")
 
 
-# ── the sudo shims (same env/cwd dance localvm's runasdesmo owns) ────────
+# ── the sudo shims (same env/cwd dance localvm's runasribbeans owns) ────────
 
 
-def _as_desmo(*cmd: str) -> None:
-    """Run cmd as the desmo user: creds env sourced, repo cwd, then exec."""
+def _as_ribbeans(*cmd: str) -> None:
+    """Run cmd as the ribbeans user: creds env sourced, repo cwd, then exec."""
     _shim(
         "sudo",
         "-u",
-        "desmo",
+        "ribbeans",
         "-H",
         "bash",
         "-c",
-        'set -a; . /etc/credentials/desmo/.env.vm; set +a; cd /srv/desmo/main || exit 1; exec "$@"',
+        'set -a; . /etc/credentials/ribbeans/.env.vm; set +a; cd /srv/ribbeans/main || exit 1; exec "$@"',
         "gate",
         *cmd,
     )
 
 
-def _capture_desmo(*cmd: str) -> str:
+def _capture_ribbeans(*cmd: str) -> str:
     return _capture(
         "sudo",
         "-u",
-        "desmo",
+        "ribbeans",
         "-H",
         "bash",
         "-c",
-        'set -a; . /etc/credentials/desmo/.env.vm; set +a; cd /srv/desmo/main || exit 1; exec "$@"',
+        'set -a; . /etc/credentials/ribbeans/.env.vm; set +a; cd /srv/ribbeans/main || exit 1; exec "$@"',
         "gate",
         *cmd,
     )
@@ -98,8 +98,8 @@ def _as_default(script: str) -> None:
         "-H",
         "bash",
         "-c",
-        "set -a; . /etc/credentials/desmo/.env.vm; set +a; "
-        "cd /srv/desmo/main || exit 1; export PATH=/usr/local/bin:$PATH; " + script,
+        "set -a; . /etc/credentials/ribbeans/.env.vm; set +a; "
+        "cd /srv/ribbeans/main || exit 1; export PATH=/usr/local/bin:$PATH; " + script,
     )
 
 
@@ -115,8 +115,8 @@ def _capture_default(script: str) -> str:
         "-H",
         "bash",
         "-c",
-        "set -a; . /etc/credentials/desmo/.env.vm; set +a; "
-        "cd /srv/desmo/main || exit 1; export PATH=/usr/local/bin:$PATH; " + script,
+        "set -a; . /etc/credentials/ribbeans/.env.vm; set +a; "
+        "cd /srv/ribbeans/main || exit 1; export PATH=/usr/local/bin:$PATH; " + script,
     )
 
 
@@ -192,8 +192,8 @@ def _expect_default_refusal(script: str) -> None:
             "-H",
             "bash",
             "-c",
-            "set -a; . /etc/credentials/desmo/.env.vm; set +a; "
-            "cd /srv/desmo/main || exit 1; export PATH=/usr/local/bin:$PATH; " + script,
+            "set -a; . /etc/credentials/ribbeans/.env.vm; set +a; "
+            "cd /srv/ribbeans/main || exit 1; export PATH=/usr/local/bin:$PATH; " + script,
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -218,7 +218,7 @@ def refuse_if_prod() -> None:
     if not match:
         die(
             "BASE_URLS missing or unparseable in "
-            "/etc/credentials/desmo/.env.vm — the gate only runs on loopback test VMs."
+            "/etc/credentials/ribbeans/.env.vm — the gate only runs on loopback test VMs."
         )
     for origin in re.split(r"[,\s]+", match.group(1)):
         if not origin:
@@ -242,7 +242,7 @@ def _step_refuse_unless_safe() -> None:
     # The battery destroys DB state — never real users: refuse unless
     # every user is *@gate.test or the smoke user (any other user is real
     # data, no override).
-    users = _capture_desmo(
+    users = _capture_ribbeans(
         "./run",
         "djangomanage",
         "listusers",
@@ -251,7 +251,7 @@ def _step_refuse_unless_safe() -> None:
     )
     real_users = [line for line in users.splitlines() if "@" in line]
     if real_users:
-        print("FAILED: real users present in desmo_db — the gate would erase them:")
+        print("FAILED: real users present in ribbeans_db — the gate would erase them:")
         print("\n".join(real_users))
         raise SystemExit(1)
 
@@ -272,26 +272,26 @@ def _step_overlay_testapp() -> None:
         MAIN_DIR / "ourapp",
         symlinks=True,  # cp -a semantics: copy the LINK, not the target
     )
-    # desmo-owned and group-writable: the default cloud user (group
-    # desmo) edits it through the scratch cycle. ADDITIVE g+w (mode |
+    # ribbeans-owned and group-writable: the default cloud user (group
+    # ribbeans) edits it through the scratch cycle. ADDITIVE g+w (mode |
     # S_IWGRP) — the old find -exec chmod g+w kept exec bits.
     for root, _dirs, files in os.walk(MAIN_DIR / "ourapp"):
         root_path = Path(root)
-        shutil.chown(root_path, "desmo", "desmo")
+        shutil.chown(root_path, "ribbeans", "ribbeans")
         root_path.chmod(root_path.stat().st_mode | stat.S_IWGRP)
         for name in files:
             path = root_path / name
-            shutil.chown(path, "desmo", "desmo")
+            shutil.chown(path, "ribbeans", "ribbeans")
             path.chmod(path.stat().st_mode | stat.S_IWGRP)
 
 
 def _step_smoke_superuser() -> None:
     """Migrate, create the smoke superuser, restart granian (setup 2/3)."""
     print("\n=== Setup 2/3: migrate, create the smoke superuser ===")
-    _as_desmo("uv", "run", "--no-sync", "python", "manage.py", "migrate", "--noinput")
+    _as_ribbeans("uv", "run", "--no-sync", "python", "manage.py", "migrate", "--noinput")
     # Idempotent: the battery leaves its users in place, so a rerun starts
     # from a DB that may already hold the smoke user; --if-absent skips then.
-    _as_desmo(
+    _as_ribbeans(
         "uv",
         "run",
         "--no-sync",
@@ -304,7 +304,7 @@ def _step_smoke_superuser() -> None:
         "--superuser",
         "--if-absent",
     )
-    _systemctl("restart", "desmo_granian.service")
+    _systemctl("restart", "ribbeans_granian.service")
 
 
 def _step_login_link() -> str:
@@ -316,7 +316,7 @@ def _step_login_link() -> str:
     in-VM asserts want the :443 base, so only the PATH is lifted.
     """
     print("\n=== Setup 3/3: issue the one-time superuser login link ===")
-    link_output = _capture_desmo(
+    link_output = _capture_ribbeans(
         "uv", "run", "--no-sync", "python", "manage.py", "makeloginlink", "framework@example.com"
     )
     login_url: str = json.loads(link_output)["login_url"]
@@ -326,6 +326,10 @@ def _step_login_link() -> str:
 def _asserts_session(login_path: str) -> None:
     """Assert the link redeems and the session is real (asserts 1-4)."""
     print("\n=== Assert 1: login link redeems ===")
+    # Setup 2/3 restarted granian, and the login-link step can finish before
+    # the worker listens (caddy answers 502 meanwhile) — the one-time link
+    # is spent only once the app answers.
+    _wait_for_app()
     status, _body = _request(login_path)
     _assert_eq(status, "302 200", "login link redemption status")
 
@@ -372,9 +376,9 @@ def _asserts_agent() -> None:
     # the two first-run commands ride beside it.
     _capture_default(
         'test "$(command -v pi)" = /usr/local/bin/pi && '
-        "test -x /usr/local/bin/desmosetup && "
-        "test -x /usr/local/bin/desmosuperuserloginlink && "
-        '. /etc/credentials/desmo/.env.vm 2>/dev/null && test -n "${SECRET_KEY:-}"'
+        "test -x /usr/local/bin/ribbeanssetup && "
+        "test -x /usr/local/bin/ribbeanssuperuserloginlink && "
+        '. /etc/credentials/ribbeans/.env.vm 2>/dev/null && test -n "${SECRET_KEY:-}"'
     )
 
     print("\n=== Assert 6: playwright browsers launch as the default user ===")
@@ -416,7 +420,7 @@ def _asserts_scratch_cycle() -> None:
         "-H",
         "bash",
         "-c",
-        "cd /srv/desmo/scratch && ./run deployscratch",
+        "cd /srv/ribbeans/scratch && ./run deployscratch",
     )
 
     print("\n=== Assert 8: agent deployscratch (marker live on /) ===")
@@ -425,8 +429,8 @@ def _asserts_scratch_cycle() -> None:
     # granian active after the deploy's restart. is-active exits 3 when
     # inactive — the VALUE is the assert (the FAILED line names the state),
     # so the exit code is tolerated here.
-    _return_code, active = shell.capture("systemctl", "is-active", "desmo_granian.service")
-    _assert_eq(active.strip(), "active", "desmo_granian.service after deployscratch")
+    _return_code, active = shell.capture("systemctl", "is-active", "ribbeans_granian.service")
+    _assert_eq(active.strip(), "active", "ribbeans_granian.service after deployscratch")
     # The marker is in the served page JSON (retries absorb the restart
     # race) — deploy AND restart proven, not just rsync.
     body = _retry_probe("/")
@@ -444,7 +448,7 @@ def _asserts_media() -> None:
 
 def _asserts_backup() -> None:
     print("\n=== Assert 11: pgbackrest (mark, backup, restore live, verify) ===")
-    print("    NOTE: this assert's restore REPLACES desmo_db — the battery")
+    print("    NOTE: this assert's restore REPLACES ribbeans_db — the battery")
     print("    leaves the DB at that restored state.")
     _backup_roundtrip()
 
@@ -463,6 +467,23 @@ def _systemctl_show(unit: str) -> str:
     if process.returncode != 0:
         raise SystemExit(process.returncode)
     return process.stdout.strip()
+
+
+def _wait_for_app() -> None:
+    """Block until the app answers behind caddy, or fail after a bounded wait.
+
+    An anonymous probe, so nothing is spent: a restart still in flight
+    reads as a 5xx (caddy's 502) or a connection error — both retried.
+    """
+    for _attempt in range(30):
+        try:
+            status, _body = _request("/", with_cookies=False)
+        except OSError, http.client.HTTPException:
+            status = 0
+        if 0 < status < http.HTTPStatus.INTERNAL_SERVER_ERROR:
+            return
+        time.sleep(1)
+    die(f"the app never answered behind caddy after its restart (last status {status})")
 
 
 def _retry_probe(path: str = "/") -> bytes:
@@ -612,24 +633,26 @@ def _media_upload_roundtrip() -> None:
 
 
 def _backup_roundtrip() -> None:
-    marker_backed_up = _capture_desmo(
+    marker_backed_up = _capture_ribbeans(
         "uv", "run", "--no-sync", "manage.py", "backupmarker", "set"
     ).strip()
     _shim(str(MAIN_DIR / "run"), "backupdb")
-    _systemctl("start", "desmo_pgbackrest.service")
+    _systemctl("start", "ribbeans_pgbackrest.service")
     # The newest set's label — diff labels are COMPOUND (fullF_diffD): the
     # optional group keeps the whole label together; a bare [FD] fragment
     # capture would fail restoredb's exact "backup: <set>" existence match.
-    info = _capture("sudo", "-u", "postgres", "pgbackrest", "--stanza=desmo", "info")
+    info = _capture("sudo", "-u", "postgres", "pgbackrest", "--stanza=ribbeans", "info")
     labels = re.findall(r"\d{8}-\d{6}F(?:_\d{8}-\d{6}D)?", info)
     if not labels:
         die("no backup sets listed by pgbackrest info")
     restore_set = labels[-1]
-    _as_desmo("uv", "run", "--no-sync", "manage.py", "backupmarker", "set")
+    _as_ribbeans("uv", "run", "--no-sync", "manage.py", "backupmarker", "set")
 
     # Both backup paths ran green.
     _assert_eq(
-        _systemctl_show("desmo_pgbackrest.service"), "success", "desmo_pgbackrest.service result"
+        _systemctl_show("ribbeans_pgbackrest.service"),
+        "success",
+        "ribbeans_pgbackrest.service result",
     )
 
     # The restore rolls the live server back: the AGENT's verb restores
@@ -637,16 +660,18 @@ def _backup_roundtrip() -> None:
     # restarted app must serve the BACKED-UP marker (the diverged one
     # post-dates the set ⇒ the restore provably replaced live data).
     _shim(str(MAIN_DIR / "run"), "restoredb", restore_set)
-    latest = _capture_desmo("uv", "run", "--no-sync", "manage.py", "backupmarker", "latest").strip()
+    latest = _capture_ribbeans(
+        "uv", "run", "--no-sync", "manage.py", "backupmarker", "latest"
+    ).strip()
     _assert_eq(latest, marker_backed_up, "live server serves the backed-up marker")
 
     # The schedule is wired — timer enabled, next fire listed (is-enabled
     # exits 1 when disabled; the value is the assert).
-    _return_code, enabled = shell.capture("systemctl", "is-enabled", "desmo_pgbackrest.timer")
-    _assert_eq(enabled.strip(), "enabled", "desmo_pgbackrest.timer enabled")
+    _return_code, enabled = shell.capture("systemctl", "is-enabled", "ribbeans_pgbackrest.timer")
+    _assert_eq(enabled.strip(), "enabled", "ribbeans_pgbackrest.timer enabled")
     timers = _capture("systemctl", "list-timers", "--no-pager")
-    if "desmo_pgbackrest" not in timers:
-        die("desmo_pgbackrest missing from systemctl list-timers")
+    if "ribbeans_pgbackrest" not in timers:
+        die("ribbeans_pgbackrest missing from systemctl list-timers")
 
 
 if __name__ == "__main__":

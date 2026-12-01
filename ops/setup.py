@@ -1,4 +1,4 @@
-"""setup — ``desmosetup``: the first run after provision, on the terminal.
+"""setup — ``ribbeanssetup``: the first run after provision, on the terminal.
 
 Everything came on the installer's command line. This module creates the
 first superuser and stores Google. It gives pi its key or runs its
@@ -167,7 +167,7 @@ def parse_args(argv: Sequence[str] | None = None) -> InstallArgs:
     A missing or an unknown flag is argparse's refusal; a value of the
     wrong shape is a usage error carrying its message.
     """
-    parser = argparse.ArgumentParser(prog="desmosetup", description=DESCRIPTION)
+    parser = argparse.ArgumentParser(prog="ribbeanssetup", description=DESCRIPTION)
     add_install_flags(parser)
     parsed = parser.parse_args(argv)
     key, secret = str(parsed.google_key), str(parsed.google_secret)
@@ -354,7 +354,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 class SetupCommand(Command):
     """Set the site up after provision: first superuser, Google login, a pi report."""
 
-    name = "desmosetup"
+    name = "ribbeanssetup"
 
     def build_parser(self) -> argparse.ArgumentParser:
         """Build the command's parser: the installer's flags, for help and unknown flags."""

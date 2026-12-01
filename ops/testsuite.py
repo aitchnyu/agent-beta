@@ -28,7 +28,7 @@ _MIGRATION_TREES = (
     scratch.MAIN_DIR / "djangoapp" / "migrations",
     scratch.MAIN_DIR / "ourapp" / "migrations",
 )
-_KEEPDB_MARKER = Path("/tmp/desmo/test-migrations.sha")
+_KEEPDB_MARKER = Path("/tmp/ribbeans/test-migrations.sha")
 
 
 def _migrations_hash() -> str:
@@ -46,7 +46,7 @@ def _migrations_hash() -> str:
 def _keepdb_hint() -> bool:
     """Return whether the marker still matches the migration trees.
 
-    While it matches, suites may pass --keepdb and reuse desmo_db_test
+    While it matches, suites may pass --keepdb and reuse ribbeans_db_test
     instead of recreating it + replaying migrations before every run.
     Callers rewrite the marker after their run so the NEXT caller
     inherits the cache.
@@ -57,7 +57,7 @@ def _keepdb_hint() -> bool:
 def _write_keepdb_marker() -> None:
     """Record the current migration hash as the keepdb marker.
 
-    Called after a suite ran against desmo_db_test: the next suite
+    Called after a suite ran against ribbeans_db_test: the next suite
     (test or playwrighttest) sees a matching hash and may --keepdb.
     """
     scratch.write_marker(_KEEPDB_MARKER, _migrations_hash())
@@ -123,7 +123,7 @@ class Playwrighttest(LabelsCommand):
     @staticmethod
     def run(args: argparse.Namespace, extra: list[str]) -> None:
         scratch.built_frontend(scratch.MAIN_DIR / "frontend")
-        # Same keepdb-by-marker caching as `test`: reuse desmo_db_test
+        # Same keepdb-by-marker caching as `test`: reuse ribbeans_db_test
         # while no migration changed.
         flags = ["--keepdb"] if _keepdb_hint() else []
         env = scratch.test_redis_env()

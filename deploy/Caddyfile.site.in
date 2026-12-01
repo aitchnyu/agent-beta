@@ -1,4 +1,4 @@
-# The VM's caddy site — rendered into /etc/caddy/sites/desmo.caddy
+# The VM's caddy site — rendered into /etc/caddy/sites/ribbeans.caddy
 # (the main Caddyfile's "import sites/*.caddy" picks it up).
 #
 # @SITE_HOSTNAMES@ renders from the BASE_URLS origin's hostname.
@@ -25,7 +25,7 @@
 	handle_path /static/* {
 		@maps path /djangoapp/*.map
 		respond @maps 404
-		root * /srv/desmo/main/staticfiles
+		root * /srv/ribbeans/main/staticfiles
 		file_server
 	}
 
@@ -40,7 +40,7 @@
 				# {rp.*} is reverse_proxy's response placeholder ({resp.*}
 				# belongs to the separate intercept directive — unset here).
 				rewrite {rp.header.X-Accel-Redirect}
-				root * /srv/desmo/main/media
+				root * /srv/ribbeans/main/media
 			# file_server writes a fresh response — copy the app's
 			# disposition/type so clients still get the original
 			# filename (a selective copy; X-Accel-Redirect never

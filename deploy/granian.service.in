@@ -1,12 +1,12 @@
 [Unit]
-Description=desmo granian (ASGI)
+Description=ribbeans granian (ASGI)
 After=network.target postgresql.service redis-server.service
 
 [Service]
-# The less powerful desmo user: runs the web app + nothing else. No sudo.
-User=desmo
-Group=desmo
-WorkingDirectory=/srv/desmo/main
+# The less powerful ribbeans user: runs the web app + nothing else. No sudo.
+User=ribbeans
+Group=ribbeans
+WorkingDirectory=/srv/ribbeans/main
 
 # Pure app server: caddy does TLS + /static/*; worker/threads baked at
 # build time. uv --no-sync just execs the venv's script; UV_NO_CACHE
@@ -19,9 +19,9 @@ ExecStart=/usr/local/bin/uv run --no-sync granian --interface asgi --no-ws \
 
 # The single shared env file (the tracked deploy/template.env.txt staged by
 # provisioning + minted secrets; REDIS_URL, URL keys). Root-owned,
-# desmo-group-readable — units read it, the app itself holds all these
+# ribbeans-group-readable — units read it, the app itself holds all these
 # values at runtime anyway.
-EnvironmentFile=/etc/credentials/desmo/.env.vm
+EnvironmentFile=/etc/credentials/ribbeans/.env.vm
 
 Restart=always
 RestartSec=3
@@ -30,7 +30,7 @@ RestartSec=3
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/srv/desmo
+ReadWritePaths=/srv/ribbeans
 PrivateTmp=yes
 MemoryMax=256M
 

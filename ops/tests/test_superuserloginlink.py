@@ -1,4 +1,4 @@
-"""Tests for ops/superuserloginlink.py — the desmosuperuserloginlink command.
+"""Tests for ops/superuserloginlink.py — the ribbeanssuperuserloginlink command.
 
 No Django, no VM. The djangomanage verbs are scripted through ``_run``;
 tests assert the printed text, the commands run, and the exit code.
@@ -8,7 +8,7 @@ Class inventory:
 - FirstSuperuserTests, ``first_superuser()`` reads the oldest superuser
   off one listusers page
 - MainTests, the whole command — a link, or the way to make a superuser
-- SetupVerbsTests, the two verbs desmosetup calls: create the first
+- SetupVerbsTests, the two verbs ribbeanssetup calls: create the first
   superuser, mint the login link
 - SuperuserDataclassTests, the name the link line prints
 """
@@ -221,7 +221,7 @@ class MainTests(unittest.TestCase):
 
 
 class SetupVerbsTests(unittest.TestCase):
-    """The two verbs desmosetup calls without prompts: create_first and login_link.
+    """The two verbs ribbeanssetup calls without prompts: create_first and login_link.
 
     Tests script every djangomanage call and read what comes back.
 

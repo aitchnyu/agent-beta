@@ -1,4 +1,4 @@
-"""desmo-ops — the CLI front door.
+"""ribbeans-ops — the CLI front door.
 
 ``./run`` wraps this module (``uv run python -m ops.cli <command> [args…]``).
 The command classes live beside their code — ops/scratch.py,

@@ -42,8 +42,8 @@ const isAuthenticated = computed(() => shared.value.user !== null)
           surfaces are visible to superusers only.
         </p>
         <p class="mb-0">
-          On the machine, run <code>desmosuperuserloginlink</code> — it prints
-          the first superuser's login link.
+          On the machine, run <code>ribbeanssuperuserloginlink</code> — it
+          prints the first superuser's login link.
         </p>
       </div>
     </template>

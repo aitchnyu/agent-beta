@@ -31,7 +31,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--superusers",
             action="store_true",
-            help="List only superusers (desmosuperuserloginlink reads the first row).",
+            help="List only superusers (ribbeanssuperuserloginlink reads the first row).",
         )
 
     def handle(self, **options: Any) -> None:  # noqa: ANN401 # Django passes **options as untyped command flags

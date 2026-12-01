@@ -1,4 +1,4 @@
-"""googleoauth — Google sign-in for ``desmosetup``: validation and storage.
+"""googleoauth — Google sign-in for ``ribbeanssetup``: validation and storage.
 
 No prompts and no command of its own: the setup screen collects the client
 key and secret, and this module stores them through ``addoauth``.
