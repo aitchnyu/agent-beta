@@ -1,3 +1,5 @@
+<img src="frontend/src/system/icons/wordmark.svg" alt="ribbeans" width="400">
+
 A template for standing up a web app with AI. Powered by Django, Vue, Pi.
 
 ## Install on your VM (production)

@@ -7,6 +7,16 @@
   max-width: 32rem;
 }
 
+// The wordmark lockup (mark + ribbeans) at the top of the home page: a
+// full-color <img> whose SVG carries its own prefers-color-scheme rules, so
+// one file reads on both surfaces.
+.home-logo {
+  display: block;
+  width: min(100%, 22rem);
+  height: auto;
+  margin-bottom: 1rem;
+}
+
 // The pi screenshot on the placeholder page (setup shot for signed-out
 // visitors, tuning shot for signed-in ones) — image capped to the column.
 .home-shot {

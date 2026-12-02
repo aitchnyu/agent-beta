@@ -12,31 +12,31 @@
 // variables import. $color-mode-type: media-query makes dark mode follow the
 // OS prefers-color-scheme setting with no toggle.
 $color-mode-type: media-query;
-$primary: #716a14;
+$primary: #6e5708;
 $secondary: #323276;
 $success: #248727;
 $info: #3d7a72;
 $warning: #f9ae9c;
 $warning-text-emphasis: #2b2620;
 $danger: #861c0b;
-$light: #f5f4e5;
-$dark: #2b2a1d;
+$light: #f5f3e0;
+$dark: #2c2916;
 $body-bg: #ffffff;
 $body-color: #2b2620;
 $border-color: #d8d2c0;
 $secondary-bg: #f4f1e8;
-$link-color: #716a14;
-$link-hover-color: #57500f;
-$focus-ring-color: #a4b83a;
+$link-color: #6e5708;
+$link-hover-color: #574506;
+$focus-ring-color: #c4ad3c;
 $font-family-sans-serif: system-ui, -apple-system, sans-serif;
 $code-color: #861c0b; // inline code: rust (stock #d63384 pink clashed)
 // Dark tokens (prefers-color-scheme: dark).
-$body-bg-dark: #1a1a0e;
-$body-color-dark: #ececde;
-$border-color-dark: #3a3423;
-$secondary-bg-dark: #282819;
-$tertiary-bg-dark: #201d12;
-$primary-text-emphasis-dark: #e6d35a;
+$body-bg-dark: #1a180a;
+$body-color-dark: #edeadd;
+$border-color-dark: #39331c;
+$secondary-bg-dark: #2a2514;
+$tertiary-bg-dark: #231d0d;
+$primary-text-emphasis-dark: #f5c211;
 $warning-text-emphasis-dark: #f9ae9c;
 // Bootstrap's defaults for these keep the light-theme look on the dark
 // surface (washed-out greens, navy buttons). Hue-kept lit values instead
@@ -45,8 +45,8 @@ $secondary-text-emphasis-dark: tint-color($secondary, 60%);
 $success-text-emphasis-dark: tint-color($success, 55%);
 $info-text-emphasis-dark: tint-color($info, 55%);
 $danger-text-emphasis-dark: tint-color($danger, 55%);
-$link-color-dark: #e6d35a;
-$link-hover-color-dark: #f2e289;
+$link-color-dark: #f5c211;
+$link-hover-color-dark: #f8d44a;
 
 @import "bootstrap/scss/variables";
 @import "bootstrap/scss/variables-dark";

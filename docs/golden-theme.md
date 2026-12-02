@@ -4,7 +4,8 @@ Applied to the app frontend: **option A** (v2 colorblind-safe ladder). Dark mode
 `prefers-color-scheme` setting (`$color-mode-type: media-query`).
 
 A worked example for building a Bootstrap color theme: six golden primary options, each with a full
-light + dark token set. Palette sheet: [`ribbeans-theme.svg`](./ribbeans-theme.svg).
+light + dark token set (below). Palette sheet: [`ribbeans-theme.svg`](./ribbeans-theme.svg) — the
+shipped option A only.
 
 ## Wheel alignment
 
@@ -26,14 +27,14 @@ warning/danger.
 
 | Opt | Name           | `$primary`     | Primary text | btn deep (white text) |
 |-----|----------------|----------------|--------------|-----------------------|
-| A   | Sunlit yellow  | `#e6d35a` h52  | dark ink     | `#716a14`             |
+| A   | Accent yellow  | `#f5c211` h47  | dark ink     | `#6e5708`             |
 | B   | Gold leaf      | `#d2bd4b` h51  | dark ink     | `#715e14`             |
 | C   | Goldenrod      | `#cc9900` h45  | dark ink     | `#8a6d00`             |
 | D   | Marigold pop   | `#f5b800` h45  | dark ink     | `#8a6600`             |
 | E   | Citrus flash   | `#ffe500` h54  | dark ink     | `#756800`             |
 | F   | Pale gold      | `#e8c547` h47  | dark ink     | `#715b14`             |
 
-A/B are soft, D/E full-saturation, F the palest.
+A is the GNOME accent yellow (the shipped mark's leaflet fill), B soft, D/E full-saturation, F the palest.
 
 ## Contrast rules (WCAG AA)
 
@@ -57,12 +58,13 @@ text ~L90%, and a lit gold for primaries. Bootstrap mapping: `$body-bg-dark`, `$
 
 ## Leaf icon styles
 
-Every leaf: **short stalk** (8px round-cap petiole), **three leaflets** (center upright, two mirrored
-at ±52°, scale 0.82; F fans at 0.9), same size across options — only the illustration style differs.
+B–F share one trifoliate layout: **short stalk** (8px round-cap petiole), **three leaflets** (center
+upright, two mirrored at ±52°, scale 0.82; F fans at 0.9), same size across options — only the
+illustration style differs. A is the shipped mark, drawn larger.
 
 | Opt | Style             | Spec                                                                                                     |
 |-----|-------------------|----------------------------------------------------------------------------------------------------------|
-| A   | Veined falcate    | curved falcate blade, fill = primary; midrib + 2 laterals in outline olive (22–30%), joined to the midrib, tapering before the margin |
+| A   | Demodium mark     | stalk on a 45° diagonal from the top left; two equal side leaflets fanning from one node at ±60°, a 1.08× terminal leaflet continuing along the stalk (drawn under the top leaflet). Flat `#f5c211` fill, `#6e5708` outline, midribs `#6e5708` at 50%, side veins `#ddb33a` staggered half a spacing (each right vein between two left veins), stalk core `#d19c0a`. Each side is two cubic Béziers fitted to a traced leaf ([`demodium-trace.svg`](./demodium-trace.svg)) |
 | B   | Serrated margin   | toothed (zigzag) leaflet edges, fill = primary, darker-gold outline + midrib                              |
 | C   | Gradient-shaded   | smooth ovate blade, vertical light→deep gold gradient (`#e6b84d`→`#a87d0c`), thin dark outline, light midrib |
 | D   | Line-art          | pale fill `#fdf3cf`, 1.4px goldenrod outline, single faint goldenrod midrib                               |
@@ -71,13 +73,19 @@ at ±52°, scale 0.82; F fans at 0.9), same size across options — only the ill
 
 ## Neutrals (shared)
 
-Body `#ffffff`, border `#d8d2c0`, muted `#6b6656`, focus ring `#a4b83a`.
+Body `#ffffff`, border `#d8d2c0`, muted `#6b6656`, focus ring `#c4ad3c`.
 
 ## Assets
 
-Derived from this theme and shipped with the app:
+Derived from this theme and shipped with the app (one geometry, two stroke weights):
 
-- logo — [`ribbeans-logo.svg`](./ribbeans-logo.svg)
-- favicon — `djangoapp/static/favicon.svg` (gold leaf on the deep-gold badge, linked from every
-  shell template)
-- home-button icon — `frontend/src/system/icons/leaf.svg`
+- logo — [`ribbeans-logo.svg`](./ribbeans-logo.svg), the detailed render
+- favicon — `djangoapp/static/favicon.svg`, the bold small render (no side veins, heavy strokes),
+  linked from every shell template
+- home-button icon — `frontend/src/system/icons/leaf.svg`, same geometry as the favicon
+- wordmark — `frontend/src/system/icons/wordmark.svg`: the mark beside **ribbeans** in lower case
+  (Cantarell Bold, converted to outlines), shown at the top of the home page and the README.
+  Its own `prefers-color-scheme` rules swap the ink to `#edeadd` and the outlines to `#9c7f0a` in
+  dark mode, so the one file works on both surfaces
+- reference — [`demodium-trace.svg`](./demodium-trace.svg): the source photo (`image.png`) with the
+  traced blades, stalk and veins the logo shapes were fitted to

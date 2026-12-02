@@ -1,27 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title desc">
-  <!-- MAINTAIN-CONSISTENCY: detailed large-render logo. Keep visually in sync with djangoapp/static/favicon.svg and frontend/src/system/icons/leaf.svg (bold small-render versions). -->
-  <title id="title">Ribbeans golden trifoliate logo</title>
-  <desc id="desc">A golden trifoliate leaf with three pointed leaflets, central veins, and fine secondary veins.</desc>
-  <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2=".8" y2="1">
-      <stop offset="0" stop-color="#f2df78"/><stop offset=".56" stop-color="#e6d35a"/><stop offset="1" stop-color="#c3a929"/>
-    </linearGradient>
-    <g id="leaflet">
-      <path d="M0 4 C-17 0-31-19-32-39 C-33-59-22-77-7-91 C-3-95 1-97 5-93 C20-81 32-62 32-42 C32-22 17-3 0 4Z" fill="url(#gold)" stroke="#716a14" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M0 0 C-1-25 1-57 4-91" fill="none" stroke="#716a14" stroke-opacity=".7" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M0-22 C-10-24-19-29-27-37 M0-34 C10-38 18-45 25-54 M1-49 C-7-52-14-57-19-63 M2-62 C8-66 13-72 17-78" fill="none" stroke="#716a14" stroke-opacity=".38" stroke-width="1.5" stroke-linecap="round"/>
-    </g>
-    <g id="leafletRight">
-      <path d="M0 4 C-17 0-31-19-32-39 C-33-59-22-77-7-91 C-3-95 1-97 5-93 C20-81 32-62 32-42 C32-22 17-3 0 4Z" fill="url(#gold)" stroke="#716a14" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M-1 0 C-1-34 0-70 3.5-92 C3.8-95 4.5-97 5-98 C5.2-96 5.4-94 5.2-92 C3.5-67 2-30 1 0Z" fill="#716a14" fill-opacity=".7"/>
-      <path d="M-1-21 C-11-24-20-29-29-38 C-28-39-27-39-26-38 C-18-32-10-27 0-25Z" fill="#716a14" fill-opacity=".34"/>
-      <path d="M0-34 C10-38 19-45 27-55 C28-56 29-55 28-54 C21-45 12-37 0-31Z" fill="#716a14" fill-opacity=".34"/>
-      <path d="M1-49 C-7-52-14-57-20-64 C-20-65-19-65-18-64 C-13-59-7-55 2-53Z" fill="#716a14" fill-opacity=".3"/>
-      <path d="M2-63 C8-67 14-73 18-80 C19-81 20-80 19-79 C15-72 9-66 2-60Z" fill="#716a14" fill-opacity=".3"/>
-    </g>
-  </defs>
-  <path d="M153 225 C151 218 154 212 160 207" fill="none" stroke="#716a14" stroke-width="6.4" stroke-linecap="round"/>
-  <use href="#leaflet" transform="translate(160 207) rotate(-55) scale(.9)"/>
-  <use href="#leaflet" transform="translate(160 207) scale(1.02)"/>
-  <use href="#leafletRight" transform="translate(160 207) rotate(55) scale(.9)"/>
+  <!-- MAINTAIN-CONSISTENCY: detailed large-render logo. Keep visually in sync with docs/ribbeans-logo.svg (detailed render), djangoapp/static/favicon.svg + frontend/src/system/icons/leaf.svg (bold small renders) and frontend/src/system/icons/wordmark.svg (lockup with the wordmark) — same geometry, only stroke weights differ. -->
+  <title id="title">Ribbeans Demodium trifoliate logo</title>
+  <desc id="desc">Three smooth yellow leaflets on a stalk running along a 45 degree diagonal from the top left: two equal side leaflets fanning from a node at matching angles, and a larger terminal leaflet continuing along the stalk, each with pinnate veins.</desc>
+  <path id="stalk" d="M58.2 54.3 L113.4 109.5" fill="none" stroke="#6e5708" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M58.2 54.3 L113.4 109.5" fill="none" stroke="#d19c0a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="leaf-b" transform="translate(95.3 91.4) rotate(105.0) scale(0.3001)">
+    <path id="blade-b" d="M0 0 C65.3 -212.2 228.5 -201.0 326.5 -201.0 C448.6 -201.0 679.3 -109.4 733.6 0.0 C679.3 109.4 448.6 201.0 326.5 201.0 C228.5 201.0 65.3 212.2 0.0 0.0 Z" fill="#f5c211" stroke="#6e5708" stroke-width="8.7" stroke-linejoin="round"/>
+    <path id="veins-b" d=" M95.4 0 C128.2 73.7 129.8 112.3 187.8 168.4 M182.2 0 C218.5 81.6 235.7 115.0 300.0 177.0 M269.0 0 C305.1 81.1 329.6 109.1 393.5 170.8 M355.8 0 C389.1 74.9 420.5 94.0 479.5 150.9 M442.6 0 C471.3 64.5 505.0 75.3 555.9 124.4 M529.4 0 C552.0 50.8 584.2 53.8 624.2 92.4 M616.2 0 C631.0 33.3 658.1 28.3 684.3 53.6  M138.8 0 C174.1 -79.2 184.9 -115.5 247.3 -175.8 M225.6 0 C262.2 -82.3 283.4 -113.5 348.2 -176.1 M312.4 0 C347.3 -78.5 375.3 -102.4 437.1 -162.1 M399.2 0 C430.4 -70.2 463.6 -84.9 518.8 -138.3 M486.0 0 C511.9 -58.1 545.2 -65.0 591.0 -109.1 M572.8 0 C591.8 -42.6 621.9 -41.7 655.5 -74.0" fill="none" stroke="#ddb33a" stroke-width="0.9" stroke-linecap="round"/>
+    <path id="midrib-b" d="M0 0 L711.6 0" fill="none" stroke="#6e5708" stroke-opacity=".5" stroke-width="4.0" stroke-linecap="round"/>
+  </g>
+  <g id="leaf-c" transform="translate(113.4 109.5) rotate(45.0) scale(0.3001)">
+    <path id="blade-c" d="M0 0 C91.5 -137.8 228.8 -236.4 457.7 -236.4 C553.3 -236.4 674.3 -208.9 936.0 0.0 C674.3 208.9 553.3 236.4 457.7 236.4 C228.8 236.4 91.5 137.8 0.0 0.0 Z" fill="#f5c211" stroke="#6e5708" stroke-width="8.7" stroke-linejoin="round"/>
+    <path id="veins-c" d=" M121.7 0 C152.7 69.7 149.3 108.8 204.1 161.7 M216.6 0 C256.0 88.5 264.5 131.2 334.1 198.5 M311.5 0 C354.1 95.5 373.3 135.3 448.5 207.9 M406.5 0 C448.5 94.3 477.7 126.5 551.9 198.2 M501.4 0 C539.4 85.2 579.5 103.3 646.6 168.1 M596.4 0 C627.9 70.9 671.8 76.1 727.7 130.1 M691.3 0 C715.0 53.3 753.8 51.2 795.8 91.7 M786.2 0 C801.2 33.7 828.3 29.2 854.8 54.9  M169.1 0 C205.3 -81.1 207.6 -123.3 271.5 -185.0 M264.1 0 C305.5 -93.1 319.6 -134.8 392.9 -205.5 M359.0 0 C401.8 -96.1 425.7 -133.0 501.4 -206.0 M453.9 0 C494.3 -90.6 529.2 -116.2 600.5 -185.1 M548.9 0 C583.9 -78.6 627.1 -89.6 689.0 -149.4 M643.8 0 C671.6 -62.4 713.9 -63.3 763.1 -110.7 M738.8 0 C758.2 -43.7 791.8 -39.8 826.2 -73.1" fill="none" stroke="#ddb33a" stroke-width="0.9" stroke-linecap="round"/>
+    <path id="midrib-c" d="M0 0 L907.9 0" fill="none" stroke="#6e5708" stroke-opacity=".5" stroke-width="4.0" stroke-linecap="round"/>
+  </g>
+  <g id="leaf-a" transform="translate(95.3 91.4) rotate(-15.0) scale(0.3001)">
+    <path id="blade-a" d="M0 0 C55.9 -163.4 195.8 -171.0 279.7 -171.0 C386.9 -171.0 517.1 -177.8 637.0 0.0 C517.1 177.8 386.9 171.0 279.7 171.0 C195.8 171.0 55.9 163.4 0.0 0.0 Z" fill="#f5c211" stroke="#6e5708" stroke-width="8.7" stroke-linejoin="round"/>
+    <path id="veins-a" d=" M82.8 0 C109.6 60.1 109.9 92.2 157.3 137.9 M158.2 0 C188.8 68.7 201.5 98.0 255.5 150.2 M233.6 0 C264.9 70.3 283.4 96.6 338.8 150.1 M309.0 0 C339.4 68.3 361.2 91.0 415.0 143.0 M384.3 0 C411.6 61.3 439.8 74.9 488.1 121.5 M459.7 0 C481.2 48.2 514.8 47.8 552.7 84.4 M535.1 0 C548.3 29.8 575.4 21.6 598.8 44.2  M120.5 0 C149.9 -65.9 157.1 -97.1 209.0 -147.2 M195.9 0 C227.0 -69.9 243.4 -97.4 298.4 -150.5 M271.3 0 C302.4 -69.8 322.3 -94.8 377.3 -147.9 M346.6 0 C375.8 -65.5 400.6 -84.5 452.2 -134.3 M422.0 0 C446.7 -55.5 478.1 -62.5 521.8 -104.7 M497.4 0 C515.1 -39.7 548.8 -32.0 580.1 -62.1" fill="none" stroke="#ddb33a" stroke-width="0.9" stroke-linecap="round"/>
+    <path id="midrib-a" d="M0 0 L617.9 0" fill="none" stroke="#6e5708" stroke-opacity=".5" stroke-width="4.0" stroke-linecap="round"/>
+  </g>
   </svg>

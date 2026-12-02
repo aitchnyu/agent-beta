@@ -1,16 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56" role="img" aria-labelledby="title desc">
-  <!-- MAINTAIN-CONSISTENCY: small-render brand mark. Keep visually in sync with djangoapp/static/favicon.svg (same geometry) and docs/ribbeans-logo.svg (detailed large render). -->
-  <title id="title">Ribbeans golden trifoliate icon</title>
-  <desc id="desc">A golden trifoliate leaf with three bold leaflets and a short stalk, drawn heavy for small sizes.</desc>
-  <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2df78"/><stop offset=".56" stop-color="#e6d35a"/><stop offset="1" stop-color="#c3a929"/></linearGradient>
-    <g id="leaflet">
-      <path d="M0 2 C-5-1-10-7-11-14 C-12-21-8-27-3-31 C-1-32 1-32 3-30 C8-26 12-20 12-14 C12-7 6-1 0 2Z" fill="url(#gold)" stroke="#716a14" stroke-width="4.6" stroke-linejoin="round"/>
-      <path d="M0-2 C0-10 .5-19 1.5-27" fill="none" stroke="#716a14" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round"/>
-    </g>
-  </defs>
-  <path d="M30 43 C29.8 41.3 30.4 39.6 32 38" fill="none" stroke="#716a14" stroke-width="5" stroke-linecap="round"/>
-  <use href="#leaflet" transform="translate(32 38) rotate(-55) scale(.82)"/>
-  <use href="#leaflet" transform="translate(32 38) scale(.94)"/>
-  <use href="#leaflet" transform="translate(32 38) rotate(55) scale(.82)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="title desc">
+  <!-- MAINTAIN-CONSISTENCY: small-render brand mark. Keep visually in sync with docs/ribbeans-logo.svg (detailed render), djangoapp/static/favicon.svg + frontend/src/system/icons/leaf.svg (bold small renders) and frontend/src/system/icons/wordmark.svg (lockup with the wordmark) — same geometry, only stroke weights differ. -->
+  <title id="title">Ribbeans Demodium trifoliate icon</title>
+  <desc id="desc">A bold three-leaflet yellow mark — a stalk on a 45 degree diagonal with two side leaflets and a larger terminal leaflet — drawn heavy for small sizes.</desc>
+  <path d="M58.2 54.3 L113.4 109.5" fill="none" stroke="#6e5708" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M58.2 54.3 L113.4 109.5" fill="none" stroke="#d19c0a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(95.3 91.4) rotate(105.0) scale(0.3001)">
+    <path d="M0 0 C65.3 -212.2 228.5 -201.0 326.5 -201.0 C448.6 -201.0 679.3 -109.4 733.6 0.0 C679.3 109.4 448.6 201.0 326.5 201.0 C228.5 201.0 65.3 212.2 0.0 0.0 Z" fill="#f5c211" stroke="#6e5708" stroke-width="36.7" stroke-linejoin="round"/>
+    <path d="M0 0 L711.6 0" fill="none" stroke="#6e5708" stroke-opacity=".55" stroke-width="20.0" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(113.4 109.5) rotate(45.0) scale(0.3001)">
+    <path d="M0 0 C91.5 -137.8 228.8 -236.4 457.7 -236.4 C553.3 -236.4 674.3 -208.9 936.0 0.0 C674.3 208.9 553.3 236.4 457.7 236.4 C228.8 236.4 91.5 137.8 0.0 0.0 Z" fill="#f5c211" stroke="#6e5708" stroke-width="36.7" stroke-linejoin="round"/>
+    <path d="M0 0 L907.9 0" fill="none" stroke="#6e5708" stroke-opacity=".55" stroke-width="20.0" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(95.3 91.4) rotate(-15.0) scale(0.3001)">
+    <path d="M0 0 C55.9 -163.4 195.8 -171.0 279.7 -171.0 C386.9 -171.0 517.1 -177.8 637.0 0.0 C517.1 177.8 386.9 171.0 279.7 171.0 C195.8 171.0 55.9 163.4 0.0 0.0 Z" fill="#f5c211" stroke="#6e5708" stroke-width="36.7" stroke-linejoin="round"/>
+    <path d="M0 0 L617.9 0" fill="none" stroke="#6e5708" stroke-opacity=".55" stroke-width="20.0" stroke-linecap="round"/>
+  </g>
   </svg>
