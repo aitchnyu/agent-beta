@@ -1,8 +1,8 @@
 ribbeans.com
-Ribbeans branding and domain and hosting. Agents can search stuff and generate own provision command.
+Agents can search stuff and generate own provision command from main site
+Curl bash link from ribbeans.com?
 Desec dns docs
 org/reponame with main thing, landing page
-Curl bash link from ribbeans.com?
 
 Lets make a chore tracker. We should have chores which have a repetition schedule of either days per week or every N days/weeks/months. It shows chores from earliest to latest due date. Any logged in user can create and complete an instance. Chore titles are clickable links that leads to details page where we can see past instances (who and when completed it) and edit. We can archive chores too and view them with a filter.
 Test with changing site theme. Generate color schemes. Then try to upgrade to postgis. And file uploads.
@@ -18,6 +18,7 @@ Features - file section with git etc. Readme is crap. Gantt of scout, main work 
 File shows which commits it was part of and if its part of uncommitted changes
 Highlight readme in any dir
 Shellcheck and format?
+Ty + django
 
 Admin file uploads - admin can download, both agent and admin can pass files back and forth
 UserHistory.record_created(user, user, user.snapshot()) is a mess
@@ -28,7 +29,6 @@ copy paste detector in main and sub repos
 Bootstrap 6, with dialog element
 Vue vapor
 Substitute Eslint for Oxlint, Nov 2026
-ty instead of mypy
 Zig based prettier
 
 ## Future

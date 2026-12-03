@@ -1,8 +1,9 @@
 /* highlight.js palette, packaged github + github-dark themes scoped to
    their color schemes — replaces the light-only global github.css import.
-   The dark block re-points the .hljs surface at the theme's raised-dark
-   token (docs/golden-theme.md). Generated verbatim from
-   node_modules/highlight.js/styles (11.12.0) — regenerate, don't hand-edit. */
+   Generated verbatim from node_modules/highlight.js/styles (11.12.0) —
+   regenerate, don't hand-edit. One exception, ours: the trailing `.hljs`
+   rule in the dark block re-points the surface at the theme's raised-dark
+   token (docs/golden-theme.md). Keep it when regenerating. */
 
 @media (prefers-color-scheme: light) {
 pre code.hljs {
@@ -245,6 +246,6 @@ code.hljs {
   
 }
 .hljs {
-  background: #201d12;
+  background: var(--bs-tertiary-bg);
 }
 }

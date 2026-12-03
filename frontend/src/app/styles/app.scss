@@ -1,7 +1,6 @@
 // App-specific styles, kept with the app under styles/.
 // Imported as a side-effect by the page components (`import "../styles/app.scss"`),
 // so the app is self-contained and needs no edit to the system stylesheet.
-// Mirrored at docs/reference/frontend/src/styles/app.scss — keep in sync.
 
 .home-container {
   max-width: 32rem;
@@ -14,44 +13,18 @@
   display: block;
 }
 
-// Design mockups (steer.md § Mockups): ONE crosshatch layer over the whole
-// div.mockup wrapper — a ::before overlay, pointer-events: none. Never
-// `.mockup *`: nested background-images stack into uniform grey.
-.mockup {
-  position: relative;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 9999;
-    pointer-events: none;
-    background-image: repeating-linear-gradient(
-      45deg,
-      rgba(0, 0, 0, 0.05) 0,
-      rgba(0, 0, 0, 0.05) 6px,
-      transparent 6px,
-      transparent 14px
-    );
-  }
-}
-
-// The black stripes vanish on the dark surface — flip to white there.
-@media (prefers-color-scheme: dark) {
-  .mockup::before {
-    background-image: repeating-linear-gradient(
-      45deg,
-      rgba(255, 255, 255, 0.07) 0,
-      rgba(255, 255, 255, 0.07) 6px,
-      transparent 6px,
-      transparent 14px
-    );
-  }
-}
-
 // ── App-wide additions — APPEND BELOW; feature styles NEVER ─────────────
 // Everything ABOVE this marker is upstream-owned: a framework update may
 // replace it wholesale.
 // - feature styles: styles/<feature>.scss, side-effect imported by
 //   that feature's pages — never here
 // - app-wide (cross-feature) rules: append below
+
+// The home page's wordmark lockup: a full-color <img> whose SVG carries its
+// own prefers-color-scheme rules, so one file reads on both surfaces.
+.home-logo {
+  display: block;
+  width: min(100%, 22rem);
+  height: auto;
+  margin-bottom: 1rem;
+}

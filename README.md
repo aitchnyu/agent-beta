@@ -1,3 +1,5 @@
+<img src="frontend/src/system/icons/wordmark.svg" alt="ribbeans" width="400">
+
 A template for standing up a web app with AI. Powered by Django, Vue, Pi.
 
 ## Install on your VM (production)
@@ -394,9 +396,9 @@ To create test users:
   a crosshatch overlay let you review a UI before it's built
   (the convention lives in `.pi/steer.md`; `/mockup/MockupTodos` ships as the
   permanent demo — see [Edit → test → deploy workflow](#edit--test--deploy-workflow)).
-- **Golden theme** — a worked example for building a Bootstrap color theme (six wheel-derived
-  golden options, light + dark tokens, AA contrast, colorblind review). Start from
-  [docs/golden-theme.md](docs/golden-theme.md) when making a new theme.
+- **Golden theme** — a worked example for building a Bootstrap color theme (one shipped gold
+  option with light + dark tokens, AA contrast and a colorblind review, plus five unshipped
+  options). Start from [docs/golden-theme.md](docs/golden-theme.md) when making a new theme.
 
 ## VM (test server)
 

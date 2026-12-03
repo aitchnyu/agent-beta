@@ -706,8 +706,9 @@ Announced links may carry `:8443` (the container's https port); they serve the o
   - Static first: hardcoded markup, no props. Then client-side state.
   - Nothing ever saves: no writes, DB, models, migrations, or endpoints.
   - Superuser-only (404 otherwise).
-  - Wrap in `div.mockup` — one `::before` crosshatch overlay from
-    `styles/app.scss`; hatch the wrapper only.
+  - Wrap in `div.mockup` — one `::before` crosshatch overlay from the
+    framework stylesheet (`system/styles/_mockup.scss`); hatch the
+    wrapper only.
   - No tests; the real feature writes them.
   - Editing existing code is normal work — just not part of adding a
     mockup.

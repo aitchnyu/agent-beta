@@ -6,6 +6,7 @@
 @use "files";
 @use "richcontent";
 @use "notifications";
+@use "mockup";
 @use "variables" as *;
 
 body {
@@ -38,11 +39,12 @@ body {
 }
 
 // The golden home leaf: a full-color <img> (not a currentColor mask) so the
-// option-A leaflets, veins and deep-gold stalk stay visible in the navbar.
-// The viewBox carries ~5px margins around the leaf, hence the larger em size.
+// leaflets, midribs and amber stalk stay visible in the navbar. The square
+// viewBox nearly hugs the mark (2–6-unit margins of 320), so a smaller em
+// size than the old icon keeps the same footprint.
 .home-leaf-icon {
-  width: 1.2em;
-  height: 1.2em;
+  width: 1.05em;
+  height: 1.05em;
   flex: none;
   vertical-align: -0.18em;
 }
