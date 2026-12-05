@@ -1,4 +1,9 @@
+More ssh penalty
+Does it not persist?
+
+ribbeans org/repo - local push, CI?
 ribbeans.com
+Interserver
 Agents can search stuff and generate own provision command from main site
 Curl bash link from ribbeans.com?
 Desec dns docs
@@ -19,6 +24,8 @@ File shows which commits it was part of and if its part of uncommitted changes
 Highlight readme in any dir
 Shellcheck and format?
 Ty + django
+Maki agent
+Limit width of page, center it.
 
 Admin file uploads - admin can download, both agent and admin can pass files back and forth
 UserHistory.record_created(user, user, user.snapshot()) is a mess

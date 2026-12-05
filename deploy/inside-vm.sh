@@ -25,7 +25,7 @@
 # All config is the TRACKED deploy/template.env.txt — zero operator inputs:
 # - BASE_URL (exported by deploy/install.sh, the curl|bash entry)
 #   overrides the template's BASE_URLS value — plain env-over-file,
-#   honored in phases 0 (validation + derivation), 1 (ufw), 3 (installed
+#   honored in phases 0 (validation + derivation), 3 (installed
 #   env), and 4 (the caddy site's TLS).
 # - Phase 0 validates the template straight out of the tarball (before
 #   any mutation); phase 3 installs it as the credentials env and mints
@@ -36,13 +36,15 @@
 #   the caddy site again, and restarts the services that read them.
 #
 # ── The fs this provision creates/touches (phase in parens) ────────────────
-#   /                             users: ribbeans + the default cloud user joins
-#   │                             group ribbeans (1); ufw 22 + 80/443 (1,
-#   │                             VMs only — skipped in containers)
+#   /                             users (1): ribbeans + the default cloud user
+#   │                             (joins group ribbeans); VM-only hardening (5):
+#   │                             ufw default-deny, ssh limited + 80/443; sshd;
+#   │                             unattended-upgrades
 #   ├── etc/
 #   │   ├── credentials/ribbeans/       750 root:ribbeans (3)
 #   │   │   └── .env.vm                 640 root:ribbeans — the template + minted
 #   │   │                               SECRET_KEY/DB_PASSWORD/VAPID (3)
+#   │   ├── ssh/sshd_config       + the ribbeans-vm hardening block (5)
 #   │   ├── systemd/system/
 #   │   │   ├── ribbeans_granian.service       rendered 644 (4); enabled (7),
 #   │   │   ├── ribbeans_huey.service          started (11)
@@ -121,6 +123,12 @@ _banner() { echo "[$(date +%T)] $*"; }
 trap 'st=$?; echo "[$(date +%T)] PROVISION FAILED (line $LINENO, exit $st)" >&2' ERR
 
 provision() {
+  # One detection for every capability that differs between a VM and a
+  # container (swap + vm.* sysctls, netfilter, sshd): a container sits on
+  # the host's kernel and firewall and has neither.
+  local is_not_inside_container=0
+  systemd-detect-virt -q --container || is_not_inside_container=1
+
   # ── Phase 0/11: guards — payload, template values, VM freshness ────────
   _banner "==> [0/11] guards"
   # Fresh-VM-only, checked by the one thing every prior provision leaves
@@ -226,7 +234,7 @@ provision() {
   umask 022
 
   # ── Phase 1/11: machine — users, packages, node, pi, caddy, uv, swap ───
-  _banner "==> [1/11] machine (users, apt, node, pi, caddy, uv, swap, redis, ufw)"
+  _banner "==> [1/11] machine (users, apt, node, pi, caddy, uv, swap, redis)"
   echo "    users: ribbeans (less powerful) + the default cloud user (powerful)"
   # Idempotent: useradd dies under set -e if the user already exists.
   id ribbeans >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ribbeans
@@ -315,10 +323,9 @@ provision() {
   # Python never download anything; containers (no system 3.15) do.
   install -d -o ribbeans -g ribbeans /usr/local/share/uv/python
 
-  # Containers (incus) can't swapon or set global vm.* sysctls (not
-  # namespaced) — the HOST kernel owns memory there; VMs and cloud
-  # instances do the swap dance.
-  if ! systemd-detect-virt -q --container; then
+  # The swap dance — VMs only: containers can't swapon or set the global
+  # vm.* sysctls (not namespaced); the HOST kernel owns memory there.
+  if [ "$is_not_inside_container" = 1 ]; then
     echo "    2G swapfile + swappiness (2G RAM absorbs build spikes)"
     # Idempotent whole-block (live truth from /proc/swaps): re-entry would
     # hit an active swapfile — fallocate/mkswap/swapon on it would fail, and
@@ -337,23 +344,6 @@ provision() {
   # redis: config lands in phase 5; start it stock.
   echo "    redis (stock; phase 5 appends the maxmemory block)"
   systemctl enable --now redis-server >/dev/null
-
-  # ufw is a machine concern: containers sit behind the host's firewall
-  # and their (unprivileged) netns can't own netfilter policy; VMs and
-  # cloud instances open 22 + 80/443 as before.
-  if ! systemd-detect-virt -q --container; then
-    echo "    ufw (ssh + 80/443)"
-    # ufw is a VM-only concern — installed here, not in the base apt list
-    # (containers sit behind the host firewall and never use it).
-    apt-get install -y ufw >/dev/null
-    # 22 = operator ssh (provisioning installs no authorized_keys). The
-    # web ports open regardless of loopback vs public — a public VM serves
-    # the world.
-    ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null
-    ufw allow 80/tcp >/dev/null
-    ufw allow 443/tcp >/dev/null
-    ufw --force enable >/dev/null
-  fi
 
   # ── Phase 2/11: seed — extract /srv/ribbeans/main from the tarball ─────
   _banner "==> [2/11] seed /srv/ribbeans/main (tarball from the tracked working tree)"
@@ -520,7 +510,46 @@ provision() {
   chmod 644 /etc/caddy/sites/ribbeans.caddy
 
   # ── Phase 5/11: stock configs — mutate the live ones in place ──────────
-  _banner "==> [5/11] stock configs (redis maxmemory, caddy sites import)"
+  _banner "==> [5/11] VM hardening (firewall, sshd, security updates) + stock configs (redis, caddy)"
+  # ── VM-only hardening: firewall, sshd, security updates. Root password
+  # SSH is left as the image set it (no keys get installed).
+  if [ "$is_not_inside_container" = 1 ]; then
+    echo "    firewall (default deny; ssh limited, 80/443)"
+    # Explicit policy: an image's ufw may default to allow incoming.
+    apt-get install -y ufw >/dev/null
+    ufw default deny incoming >/dev/null
+    ufw default allow outgoing >/dev/null
+    # Plain allows from the image (any spelling) would shadow the limit.
+    ufw --force delete allow 22/tcp >/dev/null 2>&1 || true
+    ufw --force delete allow 22 >/dev/null 2>&1 || true
+    ufw --force delete allow OpenSSH >/dev/null 2>&1 || true
+    ufw limit 22/tcp >/dev/null
+    ufw allow 80/tcp >/dev/null
+    ufw allow 443/tcp >/dev/null
+    ufw --force enable >/dev/null
+
+    echo "    sshd (20s grace, source penalties)"
+    # sshd keeps the FIRST value of a keyword and includes sshd_config.d at
+    # the top, so an existing setting would shadow our appended one.
+    local sshd_keys='LoginGraceTime|PerSourcePenalties|PerSourceNetBlockSize|PerSourceMaxStartups'
+    if grep -qiE "^[[:space:]]*($sshd_keys)[[:space:]=]" \
+      /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null; then
+      echo "REFUSING: sshd already sets one of: $sshd_keys;" \
+        "ours is appended and would be ignored." >&2
+      exit 1
+    fi
+    # Prove sshd takes the result before it lands — a bad line would only
+    # bite at the next restart, when no session can fix it.
+    cat /etc/ssh/sshd_config "$seed_deploy/sshd-append.conf" \
+      | sshd -t -f /dev/stdin
+    cat "$seed_deploy/sshd-append.conf" >> /etc/ssh/sshd_config
+    systemctl reload ssh >/dev/null
+
+    echo "    unattended-upgrades (security updates)"
+    # No-op if already installed; the package enables itself on install.
+    apt-get install -y unattended-upgrades >/dev/null
+  fi
+
   # Grep-guarded appends (the safe.directory pattern from phase 7) — a
   # duplicate import line would fail `systemctl reload caddy` below. The
   # old fetch-host/append/ship-back round trip is gone — the files are

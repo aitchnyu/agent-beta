@@ -1,12 +1,14 @@
 <img src="frontend/src/system/icons/wordmark.svg" alt="ribbeans" width="400">
 
-A template for standing up a web app with AI. Powered by Django, Vue, Pi.
+Bring your domain, VPS and an LLM provider, stand up a web app quickly. Powered by Django, Vue, Pi.
 
-## Install on your VM (production)
+## Install on your VM
 
-DNS for your domain must already point at the VM.  
-You must get SSH into the machine. Run this:
+1. Get your domain
+2. Get your VM 
+3. Get your LLM provider key.
 
+Run this in VM
 ```bash
 # copy the space before args as well
  args=(
@@ -56,6 +58,16 @@ three flags and `--pi-provider`; everything else is optional.
   - the default is the latest published tag (`main` when none exist).
 The installer runs the full provision (`deploy/inside-vm.sh`, all phases)
 and then runs a few self-tests.
+
+On a VM or cloud instance it also hardens ssh against password guessing:
+
+- **Firewall** — default-deny; ssh rate-limited, 80/443 open.
+- **sshd** — a 20s login grace; the fourth failed login in a row refuses the
+  address for 20 minutes (the first three cost nothing).
+- **Security updates** — installed unattended.
+
+Root password login stays as your image set it — the installer adds no keys
+and changes nothing about who may log in.
 
 The installer finishes in the ssh session you opened, still on your terminal. The post-install script runs - see [The end of the install (`ribbeanssetup`)](#the-end-of-the-install-ribbeanssetup):
 
@@ -999,6 +1011,7 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 │   │   ├── Caddyfile                   stock config + the "import sites/*.caddy" line
 │   │   └── sites/ribbeans.caddy          the app's TLS site — loopback :443 + /static/*
 │   ├── redis/redis.conf                stock config + the maxmemory/noeviction block
+│   ├── ssh/sshd_config                stock config + the hardening block (VMs only)
 │   ├── sysctl.d/99-swap.conf           swappiness (with /swapfile + the fstab line)
 │   └── profile.d/pi.sh                 login notice for debian (from deploy/pi-notice.sh)
 ├── usr/local/bin/
