@@ -56,6 +56,10 @@ const shared = useSharedProps()
         </button>
       </template>
     </Navbar>
-    <slot />
+    <!-- Every page root lands in the centered page column (main.scss, Page
+         width) — no page marks that up itself. -->
+    <div class="layout-content">
+      <slot />
+    </div>
   </div>
 </template>

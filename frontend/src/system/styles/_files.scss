@@ -131,27 +131,11 @@
 .files-markdown {
   margin-top: 0.5rem;
 
-  // Text wraps at a readable measure even on wide screens; images, code,
-  // tables, and diagrams span the full panel instead. marked wraps
-  // standalone images in a <p> — image-only paragraphs escape the measure.
-  > * {
-    max-width: 75ch;
-  }
-
-  > p:has(img:only-child) {
-    max-width: none;
-  }
-
+  // Measure rules: .layout-measure (main.scss), opted into in MarkdownView.vue.
   img {
     width: 100%;
     max-width: none;
     height: auto;
-  }
-
-  pre,
-  table,
-  .rich-diagram {
-    max-width: none;
   }
 
   h1,

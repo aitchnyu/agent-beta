@@ -408,6 +408,12 @@ To create test users:
 - **Single-page Inertia + Vue frontend** — one build, sourcemaps emitted for
   offline row:col resolution; the app's tree under `frontend/src/app/`,
   framework pages under `frontend/src/system/pages/`.
+- **Page width** — every page is capped at 72rem and centered on wide screens,
+  navbar included, with no page code of its own (the rules live in
+  `frontend/src/system/styles/main.scss`).
+  - a diff runs the full window width
+  - reading text in the markdown viewer wraps at 48rem, centered; standalone
+    images, code, tables and diagrams span the page width
 - **Design mockups** — throwaway superuser-only `/mockup/<page>` pages with
   a crosshatch overlay let you review a UI before it's built
   (the convention lives in `.pi/steer.md`; `/mockup/MockupTodos` ships as the

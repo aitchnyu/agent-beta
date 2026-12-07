@@ -77,11 +77,47 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  // The bar sits in the page column (Page width below): the same 72rem cap
+  // as every page root.
+  max-width: var(--layout-page-width);
+  margin-inline: auto;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.5rem;
   background-color: var(--bs-body-bg);
   border: 1px solid var(--bs-border-color);
   border-radius: $radius-md;
+}
+
+// ── Page width ────────────────────────────────────────────────────────────
+// Two widths, set once here; pages get them with no markup of their own.
+// --layout-page-width caps the navbar and every page root, centered on wide
+// screens (Layout.vue wraps the page in .layout-content). --layout-measure is
+// the reading width for rich content (.layout-measure): text wraps there,
+// centered, while standalone media take the surrounding column.
+:root {
+  --layout-page-width: 72rem;
+  --layout-measure: 48rem;
+}
+
+// Zero specificity on purpose: a page root's own narrower cap (app.scss, a
+// system partial, bootstrap's .container) wins whatever the bundle order.
+:where(.layout-content) > * {
+  max-width: var(--layout-page-width);
+  margin-inline: auto;
+}
+
+// Opt-out for content that must run the full window width (a diff).
+.layout-full {
+  max-width: none;
+}
+
+// Reading content: put .layout-measure on the container whose direct
+// children are the prose blocks. Media-only children — images, code,
+// tables, diagrams — escape the measure: a bare image, or the image-only
+// paragraph marked wraps one in.
+.layout-measure > :not(img, pre, table, .rich-diagram, p:has(img:only-child)) {
+  max-width: var(--layout-measure);
+  margin-inline: auto;
 }
 
 // ── Navbar dropdown panels ────────────────────────────────────────────────

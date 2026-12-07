@@ -51,6 +51,20 @@ $link-hover-color-dark: #f8d44a;
 @import "bootstrap/scss/variables";
 @import "bootstrap/scss/variables-dark";
 @import "bootstrap/scss/maps";
+
+// Bootstrap's container caps (1140px at xl, 1320px at xxl) would not match
+// the app's page column (main.scss, --layout-page-width): from xl up the
+// container IS the page width, so pages built on it share the navbar's edges.
+// The lower keys are bootstrap's defaults, restated because the containers
+// partial reads this map whole.
+$container-max-widths: (
+  sm: 540px,
+  md: 720px,
+  lg: 960px,
+  xl: 72rem,
+  xxl: 72rem
+);
+
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/root";
 

@@ -9,7 +9,9 @@
     >
   </h3>
   <p v-if="!data.diff" class="text-muted">No changes.</p>
-  <SplitDiff v-else :diff="data.diff" />
+  <!-- A diff is the one content that runs the full window width; the
+       heading above it stays in the centered page column. -->
+  <SplitDiff v-else class="layout-full" :diff="data.diff" />
 </template>
 
 <script setup lang="ts">

@@ -91,10 +91,11 @@ function safeFragment(hash: string): string {
        is already sanitized + id'd). Kept as defense-in-depth: every
        v-html in the app funnels through one sanitize call site. -->
     <!-- diagram-controls: this component IS the /files markdown view — the
-       only RichTextViewer user that zooms (UserDetails/UserHistory render
-       it directly, without it). -->
+         only RichTextViewer user that zooms (UserDetails/UserHistory render
+         it directly, without it). layout-measure: prose wraps at the
+         reading width, standalone media span the page column. -->
     <RichTextViewer
-      class-name="files-markdown"
+      class-name="files-markdown layout-measure"
       :html="rendered"
       diagram-controls
     />
