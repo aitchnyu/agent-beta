@@ -32,7 +32,7 @@ body {
   mask-size: contain;
 }
 
-// The user button's flex gap (0.4rem) already spaces the leading icon —
+// The user button's flex gap (0.2rem) already spaces the leading icon —
 // suppress the default margin so it isn't doubled there.
 .layout-user-button .lucide-icon {
   margin-right: 0;
@@ -192,18 +192,37 @@ summary.layout-menu-link::-webkit-details-marker {
   position: relative;
 }
 
-// Signed-in navbar: the username + badge button opening the user dropdown
-// (UserMenu.vue).
+// Signed-in navbar (UserMenu.vue): the notification count, then the account
+// menu's dropdown anchor. The pair is one flex row so it never wraps apart,
+// with more air between the two controls than inside the icon + caret trigger.
+.layout-user-area {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .layout-user-menu {
   position: relative;
 }
 
-// The icon-only trigger: no outline-button chrome — icon, badge, and caret
-// sit in one flex row with breathing room.
+// The notification count: a link in its own right (to /notifications); the
+// badge is its whole face, padded to the trigger's hit area.
+.layout-notifications {
+  flex: none;
+  padding: 0.25rem 0.3rem;
+  text-decoration: none;
+}
+
+.layout-notifications:hover {
+  text-decoration: underline;
+}
+
+// The icon-only trigger: no outline-button chrome — icon and caret sit in one
+// flex row with breathing room.
 .layout-user-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.2rem;
   padding: 0.25rem 0.3rem;
   border: none;
   background: none;
@@ -214,10 +233,6 @@ summary.layout-menu-link::-webkit-details-marker {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-}
-
-.layout-user-caret {
-  margin-left: 0.25rem; // + the summary's 0.4rem gap = the badge→caret space
 }
 
 .back-to-top {

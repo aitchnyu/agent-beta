@@ -17,7 +17,7 @@ export const SharedPropsSchema = z.object({
   login_providers: z
     .array(z.object({ id: z.string(), name: z.string(), url: z.string() }))
     .nullable(),
-  // The navbar user menu's badge (UserMenu.vue); static 0 when anonymous.
+  // The navbar's notification count (UserMenu.vue); static 0 when anonymous.
   unread_notifications: z.number(),
   // One-shot: true only on the landing render after login (the user menu
   // rebinds the browser's push subscription on it).

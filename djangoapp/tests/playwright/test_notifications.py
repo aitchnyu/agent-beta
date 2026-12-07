@@ -1,10 +1,10 @@
-"""E2e for the notifications user-menu badge + list page flows (no real push).
+"""E2e for the notifications navbar count + list page flows (no real push).
 
 Real Web Push can't be exercised end-to-end (it needs the browser's real
 push service + granted permission); these tests cover everything around
-it: the shared-props badge, the list page's checkbox-selection mark-read/
-delete flows, the kind filter, and the badge updating after actions via
-the partial reload.
+it: the navbar count link, the shared-props badge, the list page's checkbox-
+selection mark-read/delete flows, the kind filter, and the count updating
+after actions via the partial reload.
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ from djangoapp.tests.playwright._base import BasePlaywrightTestCase
 
 
 class NotificationsE2e(BasePlaywrightTestCase):
-    """User-menu badge + /notifications page flows, end-to-end.
+    """Navbar count + /notifications page flows, end-to-end.
 
-    - test_menu_badge_shows_unread_count, the navbar button carries the shared-props count
-    - test_menu_dropdown_links, the dropdown exposes Profile / Notifications / Logout
-    - test_select_and_mark_read_updates_badge, checkbox select + toolbar Mark read lowers the badge
+    - test_count_shows_unread_count, the navbar count link carries the shared-props count
+    - test_menu_dropdown_links, the account menu exposes Profile / Logout only
+    - test_select_and_mark_read_updates_badge, checkbox select + toolbar Mark read lowers the count
     - test_select_and_delete_removes_rows, checkbox select + toolbar Delete (confirmed) removes rows
     - test_select_mode_unread_picks_unread, the toolbar select picks exactly the unread rows
     - test_load_more_appends_rows, Load more pages 50-at-a-time until exhausted
@@ -46,31 +46,31 @@ class NotificationsE2e(BasePlaywrightTestCase):
         )
 
     def _open_notifications_page(self) -> None:
-        """Navigate via the user menu's dropdown link (stable class hook)."""
+        """Navigate via the navbar's notification count (stable class hook)."""
         page = self.page
         page.goto(f"{self.live_server_url}/")
-        page.wait_for_selector(".layout-user-menu")
-        page.click(".layout-user-menu summary")
-        page.click(".user-menu-notifications")
+        page.wait_for_selector(".layout-notifications")
+        page.click(".layout-notifications")
+        page.wait_for_selector(".notification-item")
 
-    def test_menu_badge_shows_unread_count(self) -> None:
-        """The navbar button's badge shows the seeded unread count."""
+    def test_count_shows_unread_count(self) -> None:
+        """The navbar count link shows the seeded unread count."""
         self._seed(2)
         page = self.page
         page.goto(f"{self.live_server_url}/")
-        page.wait_for_selector(".layout-user-menu")
+        page.wait_for_selector(".layout-notifications")
         expect(page.locator(".notifications-badge")).to_have_text("2")
 
     def test_menu_dropdown_links(self) -> None:
-        """The dropdown opens and lists Profile / Notifications / Logout."""
+        """The account menu opens with the profile link and the logout, not Notifications."""
         page = self.page
         page.goto(f"{self.live_server_url}/")
         page.click(".layout-user-menu summary")
-        page.wait_for_selector(".layout-user-menu .layout-menu-panel")
-        expect(page.locator(".layout-user-menu .layout-menu-link")).to_have_count(3)
-        expect(page.locator(".user-menu-profile")).to_have_attribute(
-            "href", re.compile(r"/users/id/")
-        )
+        menu = page.locator(".layout-user-menu .layout-menu-panel")
+        profile = menu.get_by_role("link", name=re.compile(r"'s profile$"))
+        expect(profile).to_have_attribute("href", f"/users/id/{self.user.public_id}")
+        expect(menu.get_by_role("button", name="Logout")).to_be_visible()
+        expect(menu.get_by_role("link", name="Notifications")).to_have_count(0)
 
     def test_select_and_mark_read_updates_badge(self) -> None:
         """Select one row → toolbar Mark read lowers the badge by one."""

@@ -31,6 +31,8 @@ class NavbarE2e(BasePlaywrightTestCase):
     - test_signin_dropdown_closes_on_outside_click_and_escape, the anonymous Sign-in
       dropdown folds on outside click and Escape (CollapsibleButton's contract)
     - test_user_badge_stays_outside_collapse, the badge button renders in narrow mode too
+    - test_notification_count_links_to_notifications_page, the count is a link to the
+      notifications page
     - test_navbar_hides_on_scroll_down_and_returns, scrolling down hides the bar; up restores it
     - test_user_menu_logout_flow, the user menu's logout POSTs allauth and lands signed-out
     """
@@ -173,6 +175,14 @@ class NavbarE2e(BasePlaywrightTestCase):
         page.goto(f"{self.live_server_url}/")
         page.wait_for_selector(".layout-user-menu")
         expect(page.locator(".notifications-badge")).to_be_visible()
+        expect(page.locator(".layout-user-menu summary")).to_be_visible()
+
+    def test_notification_count_links_to_notifications_page(self) -> None:
+        """The navbar's notification count is a link to the notifications page."""
+        page = self.page
+        page.goto(f"{self.live_server_url}/")
+        count = page.get_by_role("link", name=re.compile(r"unread notifications$"))
+        expect(count).to_have_attribute("href", "/notifications")
 
     def test_navbar_hides_on_scroll_down_and_returns(self) -> None:
         """Scrolling down hides the navbar; scrolling up brings it back."""

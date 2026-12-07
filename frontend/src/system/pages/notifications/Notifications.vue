@@ -551,14 +551,6 @@ function clearKindFilter(): void {
           :checked="selected.has(n.public_id)"
           @change="toggle(n)"
         />
-        <button
-          type="button"
-          class="btn btn-link notification-kind"
-          :title="`Filter by ${n.kind}`"
-          @click="filterByKind(n.kind)"
-        >
-          {{ n.kind }}
-        </button>
         <div class="notification-body flex-grow-1">
           <a
             v-if="n.url"
@@ -569,6 +561,14 @@ function clearKindFilter(): void {
           >
           <template v-else>{{ n.body }}</template>
         </div>
+        <button
+          type="button"
+          class="btn btn-link notification-kind"
+          :title="`Filter by ${n.kind}`"
+          @click="filterByKind(n.kind)"
+        >
+          {{ n.kind }}
+        </button>
         <span class="notification-time text-muted small">
           <HumanizedTime :ms="n.created_at" />
         </span>

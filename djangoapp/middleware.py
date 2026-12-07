@@ -142,7 +142,7 @@ class SharedPropsMiddleware:
             ),
             # Signed-in: no Sign-in dropdown → null, no provider lookup.
             login_providers=None if profile else _login_providers(request),
-            # The user menu's badge (UserMenu.vue): fresh on every visit,
+            # The navbar's notification count (UserMenu.vue): fresh on every visit,
             # partial-reloaded between them. One COUNT per AUTHENTICATED
             # request (API calls too); anonymous gets a static 0.
             unread_notifications=(

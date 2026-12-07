@@ -2,7 +2,7 @@
 
 Every route is scoped to ``request.user`` (``user_or_404``): a user only
 ever sees and acts on their own rows, addressed by ``public_id`` only. The
-navbar user menu's unread badge lives in the Inertia shared props
+navbar's notification count lives in the Inertia shared props
 (SharedPropsMiddleware) — this module owns just the page and its actions.
 """
 

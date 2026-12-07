@@ -1,10 +1,7 @@
 <script setup lang="ts">
-// The navbar's signed-in user menu. Owns:
-// - the button: user icon + unread badge (shared prop ``unread_notifications``)
-// - the dropdown: the named profile link / Notifications / Logout
-// - badge refresh between visits: SW postMessage, window event,
-//   visibilitychange → partial reload of just that prop
-// - push SW registration + the one-shot post-login subscription rebind
+// The navbar's signed-in area: the notification count (a link to
+// /notifications, refreshed on push messages and tab focus) and the account
+// menu. Also registers the push service worker.
 import { computed, onBeforeUnmount, onMounted } from "vue"
 import { Link, router } from "@inertiajs/vue3"
 import { getCsrfToken } from "../utils/csrf"
@@ -92,42 +89,45 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <DropdownMenu
-    align="right"
-    class="layout-user-menu"
-    :caret="false"
-    :label="`${user.title} — account menu, ${unreadCount} unread notifications`"
-  >
-    <template #trigger>
-      <span class="layout-user-button">
-        <LucideIcon :src="circleUserIcon" />
-        <span
-          class="badge notifications-badge"
-          :class="unreadCount > 0 ? 'text-bg-danger' : 'text-bg-secondary'"
-          >{{ unreadCount }}</span
-        >
-        <!-- Caret lives INSIDE the button box (the summary-level one
-             renders detached outside it). -->
-        <LucideIcon :src="chevronDownIcon" class="layout-user-caret" />
-      </span>
-    </template>
+  <div class="layout-user-area">
     <Link
-      :href="`/users/id/${user.public_id}`"
-      class="layout-menu-link user-menu-profile"
-      >{{ user.title }}'s profile</Link
+      href="/notifications"
+      class="layout-notifications"
+      :aria-label="`${unreadCount} unread notifications`"
     >
-    <Link href="/notifications" class="layout-menu-link user-menu-notifications"
-      >Notifications</Link
+      <span
+        class="badge notifications-badge"
+        :class="unreadCount > 0 ? 'text-bg-danger' : 'text-bg-secondary'"
+        >{{ unreadCount }}</span
+      >
+    </Link>
+    <DropdownMenu
+      align="right"
+      class="layout-user-menu"
+      :caret="false"
+      :label="`${user.title} — account menu`"
     >
-    <form
-      action="/accounts/logout/"
-      method="post"
-      class="layout-user-logout-form"
-    >
-      <input type="hidden" name="csrfmiddlewaretoken" :value="csrfToken" />
-      <button class="layout-menu-link user-menu-logout" type="submit">
-        <LucideIcon :src="logOutIcon" /> Logout
-      </button>
-    </form>
-  </DropdownMenu>
+      <template #trigger>
+        <span class="layout-user-button">
+          <LucideIcon :src="circleUserIcon" />
+          <!-- Caret lives INSIDE the button box (the summary-level one
+               renders detached outside it). -->
+          <LucideIcon :src="chevronDownIcon" />
+        </span>
+      </template>
+      <Link :href="`/users/id/${user.public_id}`" class="layout-menu-link"
+        >{{ user.title }}'s profile</Link
+      >
+      <form
+        action="/accounts/logout/"
+        method="post"
+        class="layout-user-logout-form"
+      >
+        <input type="hidden" name="csrfmiddlewaretoken" :value="csrfToken" />
+        <button class="layout-menu-link user-menu-logout" type="submit">
+          <LucideIcon :src="logOutIcon" /> Logout
+        </button>
+      </form>
+    </DropdownMenu>
+  </div>
 </template>

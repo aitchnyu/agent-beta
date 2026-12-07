@@ -857,10 +857,11 @@ allowlist/denylist policies.
 ## Notifications
 
 Every user's notifications live at `/notifications` (page + API), surfaced by
-the unread badge on the navbar's user menu (username + badge; the dropdown
-carries Profile / Notifications / Logout). Any view or Huey task records one
-with `Notification.record(...)`, which (on commit) enqueues the Web Push
-fan-out as its own task — push-service HTTP never runs inline in a request.
+the notification count on the navbar — a link to the page, sitting before the
+account menu (icon + caret; the dropdown carries Profile / Logout). Any view
+or Huey task records one with `Notification.record(...)`, which (on commit)
+enqueues the Web Push fan-out as its own task — push-service HTTP never runs
+inline in a request.
 
 - Checkbox selection with bulk Mark read / Delete
 - Pagination with 50 rows per page
