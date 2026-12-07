@@ -1,9 +1,17 @@
-More ssh penalty
-Does it not persist?
+does script create debian user? Yes, and its a nonstandard user
+create ribbeansagent (can sudo) and ribbeansapp
+we should `su ribbeansagent` and see the banner
+Report disk space and system health
+
+Maybe stupid idea:
+add ssh key for debian while provisioning
+should ban password login?
+report if keys are installed on first run
+
+Notification link is stupid. Kind should be after content
+Limit width of page, center it.
 
 ribbeans org/repo - local push, CI?
-ribbeans.com
-Interserver
 Agents can search stuff and generate own provision command from main site
 Curl bash link from ribbeans.com?
 Desec dns docs
@@ -16,7 +24,6 @@ List backups and time travel
 Can agent merge from upstream, minding branch and tags?
 Systemd service for backup /srv/
 Manually run backup? Add descriptions
-Report disk space and system health
 
 Test dbs get backed up
 Features - file section with git etc. Readme is crap. Gantt of scout, main work and reviewer prewarm and reviewer action, rework
@@ -24,8 +31,10 @@ File shows which commits it was part of and if its part of uncommitted changes
 Highlight readme in any dir
 Shellcheck and format?
 Ty + django
-Maki agent
-Limit width of page, center it.
+Maki agent with rtk. Keep own extensions
+clean the disk after installs?
+test vm from outside, .ssh for debian user etc
+https://blog.gaborkoos.com/posts/2026-11-12-Your-JS-Error-Is-Lying-to-You/
 
 Admin file uploads - admin can download, both agent and admin can pass files back and forth
 UserHistory.record_created(user, user, user.snapshot()) is a mess
@@ -48,7 +57,6 @@ Redis and db memory usage?
 Group and mute notification groups
 Readonly mode for app?
 Mutation tests?
-Install playwright on first run?
 Plantuml
 uv and pnpm for cached builds across folders. Dont transfer artifacts from scratch to main.
 Telemetry on install

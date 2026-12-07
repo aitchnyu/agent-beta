@@ -5,14 +5,14 @@ Bring your domain, VPS and an LLM provider, stand up a web app quickly. Powered 
 ## Install on your VM
 
 1. Get your domain
-2. Get your VM 
+2. Get your VM - prefer SSH keys instead of passwords. Choose long passwords, from https://bitwarden.com/password-generator/#password-generator
 3. Get your LLM provider key.
 
 Run this in VM
 ```bash
-# copy the space before args as well
+# copy the space before args as well to avoid storing secrets in the terminal
  args=(
-  --base-url https://your.domain
+  --base-url https://your-domain.com
   --first-name Jane
   --last-name Doe
   --email jane@example.com
@@ -23,7 +23,7 @@ Run this in VM
   # --release v1
   # --branch main
 )
-curl -fsSL https://raw.githubusercontent.com/aitchnyu/agent-beta/main/deploy/install.sh \
+ curl -fsSL https://raw.githubusercontent.com/aitchnyu/agent-beta/main/deploy/install.sh \
   | sudo bash -s -- "${args[@]}"
 ```
 

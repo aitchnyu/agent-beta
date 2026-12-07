@@ -72,7 +72,7 @@
 #   │   │   ├── .venv, frontend/  uv sync + npm build (9)
 #   │   │   └── staticfiles/      collectstatic (9)
 #   │   └── scratch/                throwaway agent edit copy
-#   ├── usr/local/share/playwright-browsers/  shared cache + chromium deps (10)
+#   ├── usr/local/share/playwright-browsers/  shared browser cache (10); its system libraries ride phase 1's apt
 #   ├── swapfile                  2G (1, guarded) + /etc/fstab line +
 #   │                             /etc/sysctl.d/99-swap.conf (1)
 #   └── tmp/                      payload + template probe rm'd (10)
@@ -103,6 +103,17 @@ _PI_NPM_VERSION="1.6.1"
 # apt repo upstream documents began answering 402 "repository restricted";
 # the SAME official .deb rides caddyserver/caddy GitHub releases).
 _CADDY_VERSION="2.11.7"
+# Playwright's system packages for its native debian13-x64 platform (tools +
+# chromium libraries, from playwright 1.63's registry). They ride phase 1's
+# apt; phase 10 refuses if playwright wants one this list lacks.
+_PLAYWRIGHT_APT=(
+  xvfb fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6
+  xfonts-scalable fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei
+  fonts-tlwg-loma-otf fonts-freefont-ttf libasound2t64 libatk-bridge2.0-0t64
+  libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2
+  libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1
+  libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2
+)
 
 # KEY="value" from an env-format file (first match wins; missing → empty —
 # the `|| true` keeps set -e/pipefail from aborting BEFORE the friendly
@@ -114,6 +125,13 @@ _envval() { # <key> <file>
 # Wall-clock stamp on every phase banner — absolute, rounded to the
 # second; consecutive banners diff into per-phase durations.
 _banner() { echo "[$(date +%T)] $*"; }
+
+# The same stamp on a phase's sub-steps: consecutive stamps diff into
+# nested durations. (The message carries its own indent.)
+_step() { echo "[$(date +%T)]$*"; }
+
+# Timestamp every line piped in — per-package apt timings.
+_stamp() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%(%T)T] %s\n' -1 "$l"; done; }
 
 # A failed step must fail the WHOLE provision loudly: set -e aborts, and
 # this trap names the line (-E errtrace: fires inside functions and
@@ -235,7 +253,7 @@ provision() {
 
   # ── Phase 1/11: machine — users, packages, node, pi, caddy, uv, swap ───
   _banner "==> [1/11] machine (users, apt, node, pi, caddy, uv, swap, redis)"
-  echo "    users: ribbeans (less powerful) + the default cloud user (powerful)"
+  _step "    users: ribbeans (less powerful) + the default cloud user (powerful)"
   # Idempotent: useradd dies under set -e if the user already exists.
   id ribbeans >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ribbeans
   # THE powerful user: the default cloud user (debian), granted full
@@ -265,12 +283,12 @@ provision() {
   # it on PATH. (No general ./run wrapper anymore: the operator shells
   # into the tree; the agent TUI is the sanctioned entry.)
 
-  echo "    apt packages"
+  _step "    apt packages"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -y
   apt-get install -y curl rsync git htop ripgrep fd-find miller pgbackrest sudo \
     postgresql postgresql-client redis-server ca-certificates gnupg librsvg2-bin \
-    python3-cryptography gcc
+    python3-cryptography gcc "${_PLAYWRIGHT_APT[@]}" 2>&1 | _stamp
   # fd-find: pi auto-downloads fd to ~/.pi/agent/bin on first launch
   # otherwise; Debian names the binary fdfind, pi wants fd.
   ln -sf /usr/bin/fdfind /usr/local/bin/fd
@@ -281,13 +299,13 @@ provision() {
   # gcc: aiohttp (pywebpush's) ships no cp315 wheel — uv builds its sdist
   # in phase 9.
 
-  echo "    node 24 LTS (NodeSource; apt's node is too old for vite/rolldown — the frontend build needs it)"
+  _step "    node 24 LTS (NodeSource; apt's node is too old for vite/rolldown — the frontend build needs it)"
   curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
-  apt-get install -y nodejs
+  apt-get install -y nodejs 2>&1 | _stamp
 
   # the operator's agent, started via the `pi` launcher; npm global (arch-agnostic).
   # --ignore-scripts: pi needs no install scripts — none should run as root.
-  echo "    pi CLI (npm -g, version-pinned)"
+  _step "    pi CLI (npm -g, version-pinned)"
   npm install -g --ignore-scripts "@earendil-works/pi-coding-agent@$_PI_NPM_VERSION"
 
   # Trust pi's project root — one /srv/ribbeans entry covers main/ and
@@ -302,7 +320,7 @@ provision() {
     | install -o "$op_user" -g "$op_user" -m 600 /dev/stdin \
       "/home/$op_user/.pi/agent/trust.json"
 
-  echo "    caddy (official GitHub-release .deb, version-pinned)"
+  _step "    caddy (official GitHub-release .deb, version-pinned)"
   local caddy_arch caddy_deb
   caddy_arch="$(dpkg --print-architecture)"
   caddy_deb="caddy_${_CADDY_VERSION}_linux_${caddy_arch}.deb"
@@ -314,7 +332,7 @@ provision() {
 
   # uv SYSTEM-WIDE — on every user's default PATH. pipefail INSIDE the
   # bash -c (not inherited): a failed curl | sh must not read as success.
-  echo "    uv system-wide (/usr/local/bin)"
+  _step "    uv system-wide (/usr/local/bin)"
   UV_INSTALL_DIR=/usr/local/bin \
     bash -c 'set -o pipefail; curl -fsSL https://astral.sh/uv/install.sh | sh'
   # uv's downloaded interpreters land in this shared dir, not a home dir:
@@ -326,7 +344,7 @@ provision() {
   # The swap dance — VMs only: containers can't swapon or set the global
   # vm.* sysctls (not namespaced); the HOST kernel owns memory there.
   if [ "$is_not_inside_container" = 1 ]; then
-    echo "    2G swapfile + swappiness (2G RAM absorbs build spikes)"
+    _step "    2G swapfile + swappiness (2G RAM absorbs build spikes)"
     # Idempotent whole-block (live truth from /proc/swaps): re-entry would
     # hit an active swapfile — fallocate/mkswap/swapon on it would fail, and
     # a second fstab append would duplicate the entry.
@@ -342,7 +360,7 @@ provision() {
   fi
 
   # redis: config lands in phase 5; start it stock.
-  echo "    redis (stock; phase 5 appends the maxmemory block)"
+  _step "    redis (stock; phase 5 appends the maxmemory block)"
   systemctl enable --now redis-server >/dev/null
 
   # ── Phase 2/11: seed — extract /srv/ribbeans/main from the tarball ─────
@@ -404,18 +422,18 @@ provision() {
   # the mint re-pins the final file root:ribbeans 640 via its .new install;
   # at sed time no secret exists in the file yet.
   if [ -n "$BASE_URL" ]; then
-    echo "    BASE_URLS = $base_url (env override)"
+    _step "    BASE_URLS = $base_url (env override)"
     sed -i "s|^BASE_URLS=.*|BASE_URLS=\"$base_url\"|" "$creds_env"
   fi
 
   # The three machine secrets, minted exactly once (phase 0 enforced the
   # @NAME@ placeholders, so the tokens await fill here).
   local new_secret new_dbpass new_vapid
-  echo "    SECRET_KEY generated"
+  _step "    SECRET_KEY generated"
   new_secret="$(openssl rand -hex 32)"
-  echo "    DB_PASSWORD generated"
+  _step "    DB_PASSWORD generated"
   new_dbpass="$(openssl rand -hex 32)"
-  echo "    VAPID_PRIVATE_KEY generated"
+  _step "    VAPID_PRIVATE_KEY generated"
   # The seeded repo's mint — same recipe as run init's deploy/ copy.
   # System python3 (no venv until phase 9) + apt's python3-cryptography.
   new_vapid="$(python3 "$seed_deploy/gen-vapid.py")"
@@ -514,7 +532,7 @@ provision() {
   # ── VM-only hardening: firewall, sshd, security updates. Root password
   # SSH is left as the image set it (no keys get installed).
   if [ "$is_not_inside_container" = 1 ]; then
-    echo "    firewall (default deny; ssh limited, 80/443)"
+    _step "    firewall (default deny; ssh limited, 80/443)"
     # Explicit policy: an image's ufw may default to allow incoming.
     apt-get install -y ufw >/dev/null
     ufw default deny incoming >/dev/null
@@ -528,7 +546,7 @@ provision() {
     ufw allow 443/tcp >/dev/null
     ufw --force enable >/dev/null
 
-    echo "    sshd (20s grace, source penalties)"
+    _step "    sshd (20s grace, source penalties)"
     # sshd keeps the FIRST value of a keyword and includes sshd_config.d at
     # the top, so an existing setting would shadow our appended one.
     local sshd_keys='LoginGraceTime|PerSourcePenalties|PerSourceNetBlockSize|PerSourceMaxStartups'
@@ -545,7 +563,7 @@ provision() {
     cat "$seed_deploy/sshd-append.conf" >> /etc/ssh/sshd_config
     systemctl reload ssh >/dev/null
 
-    echo "    unattended-upgrades (security updates)"
+    _step "    unattended-upgrades (security updates)"
     # No-op if already installed; the package enables itself on install.
     apt-get install -y unattended-upgrades >/dev/null
   fi
@@ -637,11 +655,11 @@ SQL
   sudo -u ribbeans -H bash "$0" seed-commit
 
   # ── Phase 9/11: bootstrap the app as ribbeans ──────────────────────────
-  _banner "==> [9/11] bootstrap (uv sync, npm build, migrate, collectstatic)"
+  _banner "==> [9/11] bootstrap (uv sync, npm install, npm build, migrate, collectstatic)"
   sudo -u ribbeans -H bash "$0" bootstrap
 
   # ── Phase 10/11: playwright's prerequisites + /tmp hygiene ──────────────
-  _banner "==> [10/11] playwright: chromium headless shell, system deps, launch check"
+  _banner "==> [10/11] playwright: deps check, chromium headless shell, launch check"
   install_playwright_prereqs
 
   # /tmp leftovers — the payload + the phase-0 probe:
@@ -692,9 +710,15 @@ bootstrap() {
   # Keep downloaded interpreters in the shared dir (see phase 1) — the
   # .venv symlinks must resolve for the sandboxed app units.
   export UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python
+  _step "    uv sync"
   uv sync
-  (cd frontend && npm install --no-audit --no-fund && npm run build)
+  _step "    npm install"
+  (cd frontend && npm install --no-audit --no-fund)
+  _step "    npm run build"
+  (cd frontend && npm run build)
+  _step "    migrate"
   uv run python manage.py migrate --noinput
+  _step "    collectstatic"
   uv run python manage.py collectstatic --noinput --clear
 }
 
@@ -704,23 +728,16 @@ install_playwright_prereqs() { # root
     echo "REFUSING: playwright-prereqs runs as root (use sudo)." >&2
     exit 1
   fi
-  # The platform table. An OS not listed here refuses; it never falls back silently.
+  # The platform table: playwright validates host requirements natively for
+  # debian 13. An OS not listed here refuses; it never falls back silently.
   . /etc/os-release
-  local override=""
   case "$ID ${VERSION_ID:-}" in
-    "debian 13") override="ubuntu24.04-x64" ;;  # unknown to playwright: the verified fallback
+    "debian 13") ;;
     *)
-      echo "REFUSING: $ID ${VERSION_ID:-} is not in this script's playwright platform table (install_playwright_prereqs()) — extend the table after verifying playwright's fallback for it, then rebuild the VM." >&2
+      echo "REFUSING: $ID ${VERSION_ID:-} is not in this script's playwright platform table (install_playwright_prereqs()) — extend the table after verifying playwright supports it natively, then rebuild the VM." >&2
       exit 1
       ;;
   esac
-
-  # Both keys must persist: runtime launches validate too. Grep-guarded, so a re-run adds no duplicate.
-  _banner "==> platform override: $override (keys appended to the credentials env)"
-  grep -q '^PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=' "$creds_env" \
-    || printf 'PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="%s"\n' "$override" >> "$creds_env"
-  grep -q '^PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=' "$creds_env" \
-    || printf 'PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS="1"\n' >> "$creds_env"
 
   # The shared cache, outside /srv/ribbeans. Without its path, root and ribbeans would use two caches.
   local browsers="$(_envval PLAYWRIGHT_BROWSERS_PATH "$creds_env")"
@@ -730,12 +747,22 @@ install_playwright_prereqs() { # root
   fi
   install -d -o ribbeans -g ribbeans -m 775 "$browsers"
 
-  # One command for both: the libraries, then the shell. The credentials env is scoped to the subshell.
-  _banner "==> playwright: chromium headless shell + system deps (mapped $override)"
+  # The credentials env is scoped to the subshell.
+  _banner "==> playwright: system libraries check, chromium headless shell"
   (
     trap - ERR  # the parent's banner is enough
     set -a; . "$creds_env"; set +a
-    uv run --no-sync --directory "$maindir" python -m playwright install --with-deps --only-shell chromium
+    _step "    system libraries (rode phase 1's apt)"
+    # A playwright upgrade may want a package _PLAYWRIGHT_APT lacks: its dry
+    # run exits non-zero and lists what is missing.
+    report="$(uv run --no-sync --directory "$maindir" \
+      python -m playwright install-deps --dry-run chromium 2>&1)" || {
+      echo "REFUSING: playwright reports system libraries missing or outdated (its report is below)." >&2
+      printf '%s\n' "$report" >&2
+      exit 1
+    }
+    _step "    chromium headless shell (downloaded to the shared cache)"
+    uv run --no-sync --directory "$maindir" python -m playwright install --only-shell chromium
   )
   chown -R ribbeans:ribbeans "$browsers"  # root downloaded; ribbeans must be able to install here later
 

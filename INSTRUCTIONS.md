@@ -113,8 +113,8 @@ wrapper, not at the call site):
 **Right** — a whole guest-side job (decisions included) lives in one
 script; the host call site is a one-liner with zero host-side probing:
 ```bash
-# inside-vm.sh playwright-prereqs: platform table, override keys, headless shell,
-# system libs, a launch check:
+# inside-vm.sh playwright-prereqs: platform table, system-libraries check, headless
+# shell, a launch check:
 incus exec ribbeans -- sudo bash /srv/ribbeans/main/deploy/inside-vm.sh playwright-prereqs
 ```
 
