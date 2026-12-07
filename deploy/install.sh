@@ -47,7 +47,7 @@
 # After the provision's phases: basic self-tests (units active + one
 # HTTPS smoke on the site root), then — interactive terminals only —
 # the first run (ribbeanssetup: the first superuser, Google and the report
-# of the commands that follow) and a login shell as debian. A run
+# of the commands that follow) and a login shell as the agent. A run
 # without a terminal (localvm provision-full) provisions and stops.
 # The full in-VM battery stays a local-test follow-up
 # (ops.checkframework2 — which itself refuses non-loopback installs: a
@@ -86,15 +86,17 @@ vm_lang="$(grep -s '^LANG=' /etc/default/locale | cut -d= -f2- || true)"
 vm_lang="${vm_lang%\"}"
 vm_lang="${vm_lang#\"}"
 LANG="${vm_lang:-${LANG:-C.UTF-8}}"
+# The operator account the provisioner creates (inside-vm.sh's _AGENT_USER).
+agent_user="ribbeansagent"
 
-# Run a command as debian, with the environment a login would have. debian
-# is the VM's pi user: the wrapper refuses anyone else.
-as_debian() {
+# Run a command as the agent, with the environment a login would have. The
+# agent is the VM's pi user: the wrapper refuses anyone else.
+runasribbeansagent() {
   # setpriv only switches the user. sudo's own terminal and su's session
   # machinery are what leaves a first run deaf, or kills a login shell, in
   # these machines.
-  setpriv --reuid debian --regid debian --init-groups env -i \
-    "HOME=$(getent passwd debian | cut -d: -f6)" USER=debian LOGNAME=debian "LANG=$LANG" \
+  setpriv --reuid "$agent_user" --regid "$agent_user" --init-groups env -i \
+    "HOME=$(getent passwd "$agent_user" | cut -d: -f6)" USER="$agent_user" LOGNAME="$agent_user" "LANG=$LANG" \
     "TERM=${TERM:-xterm-256color}" \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$@" </dev/tty
 }
@@ -278,7 +280,7 @@ else
   echo "==> Ribbeans is provisioned on $(hostname)"
 fi
 
-# Interactive installs end as debian; driven ones exit as before. debian,
+# Interactive installs end as the agent; driven ones exit as before. The agent,
 # not root: pi refuses any other user on the VM. </dev/tty: a sign-in
 # provider's login runs there, and bash -s's stdin is the curl pipe —
 # instant EOF for anything that reads it.
@@ -287,15 +289,15 @@ if [ -t 1 ]; then
   first_run=(ribbeanssetup --base-url "$base_url" --first-name "$first" --last-name "$last" --email "$email" --pi-provider "$pi_provider")
   [ -z "$pi_key" ] || first_run+=(--pi-key "$pi_key")
   [ -z "$google_key" ] || first_run+=(--google-key "$google_key" --google-secret "$google_secret")
-  as_debian "${first_run[@]}" \
+  runasribbeansagent "${first_run[@]}" \
     || _banner "==> first-run setup did not finish — the traceback above says where"
-  # The login shell, in debian's home; the installer ends when it exits.
+  # The login shell, in the agent's home; the installer ends when it exits.
   # exec'd on purpose: forked, it is a background process group of sudo's
-  # terminal, and a read there stops it. PI_NOTICE=0: the report just said
-  # what the login notice would.
-  exec setpriv --reuid debian --regid debian --init-groups env -i \
-    "HOME=$(getent passwd debian | cut -d: -f6)" USER=debian LOGNAME=debian "LANG=$LANG" \
-    "TERM=${TERM:-xterm-256color}" PI_NOTICE=0 \
+  # terminal, and a read there stops it. RIBBEANS_BANNER=0: the report just
+  # said what the banner would.
+  exec setpriv --reuid "$agent_user" --regid "$agent_user" --init-groups env -i \
+    "HOME=$(getent passwd "$agent_user" | cut -d: -f6)" USER="$agent_user" LOGNAME="$agent_user" "LANG=$LANG" \
+    "TERM=${TERM:-xterm-256color}" RIBBEANS_BANNER=0 \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     /bin/sh -c 'cd && exec bash -l' </dev/tty
 fi

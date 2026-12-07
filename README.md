@@ -10,7 +10,8 @@ Bring your domain, VPS and an LLM provider, stand up a web app quickly. Powered 
 
 Run this in VM
 ```bash
-# copy the space before args as well to avoid storing secrets in the terminal
+# copy the leading space too: it keeps the line out of bash history (root's
+# shell needs HISTCONTROL=ignorespace for that)
  args=(
   --base-url https://your-domain.com
   --first-name Jane
@@ -76,7 +77,7 @@ The installer finishes in the ssh session you opened, still on your terminal. Th
 - pi's key is stored and tested for you; a failed test prints the
   commands that fix it.
 
-You land at the machine's prompt as debian.
+You land at the machine's prompt as `ribbeansagent`.
 
 The login link signs you in once, then expires. A second superuser later, by
 hand — from `/srv/ribbeans/main`, where `./run` lives (no email/password
@@ -94,7 +95,9 @@ $ ./run djangomanage makeloginlink you@example.com
 Each prints one JSON line — `message` is human-readable, the other fields
 are for scripts.
 
-The agent surface is the `pi` TUI (run as the user you ssh in as).
+The agent surface is the `pi` TUI, run as `ribbeansagent`: ssh in as root
+(or your image's own user), then `su - ribbeansagent`. The account is
+created locked, so it cannot be ssh'd into directly.
 Providers and models change inside pi later (`/login`, `/model`); Google
 by hand — see [Google OAuth (social login)](#google-oauth-social-login).
 
@@ -173,10 +176,11 @@ by hand is an account sign-in.
    Google left empty prints its by-hand line instead, `Google login not
    set. You may run …`.
 
-You land at the machine's prompt as debian, in its home. The login
-notice (`The agent is one command away: type pi`) stays silent in that
-first shell alone (`PI_NOTICE=0`): start the agent with `pi`. A nested
-login shell gets the notice again.
+You land at the machine's prompt as `ribbeansagent`, in its home. The banner
+(one aligned line per item — disk, memory, swap, load, the services, the
+site, then how to start the agent) stays silent in that first shell alone
+(`RIBBEANS_BANNER=0`): start the agent with `pi`. Every interactive shell
+after that shows it — `su ribbeansagent` from root included.
 
 - The exit code is 0 whenever the report printed.
   - A Google login left empty is reported, not raised.
@@ -205,7 +209,7 @@ path minus the domain (loopback-only), and the same install a real VM
 gets.
 
 Create the container and enter its shell (root on a blank container —
-the `debian` operator exists after install; no key setup either way):
+the `ribbeansagent` operator exists after install; no key setup either way):
 
 ```bash
 ./localvm provision-blank ribbeans
@@ -226,7 +230,7 @@ curl -fsSL https://raw.githubusercontent.com/aitchnyu/agent-beta/main/deploy/ins
 ```
 
 The install streams its phases, runs the first run (once, automatically),
-and ends logged in as debian:
+and ends logged in as `ribbeansagent`:
 
 ```console
 [07:41:10] ==> self-tests
@@ -236,7 +240,7 @@ and ends logged in as debian:
 [07:41:12] ==> first-run setup
 …(the report: Login, Google, Pi)…
 
-debian@ribbeans:~$
+ribbeansagent@ribbeans:~$
 ```
 
 The first run is one command — `ribbeanssetup`, which the installer starts
@@ -244,7 +248,7 @@ with its flags: the first superuser, Google and pi's key. A sign-in
 provider's login runs on the terminal; then the test prompt is tried.
 All of it is in
 [The end of the install (`ribbeanssetup`)](#the-end-of-the-install-ribbeanssetup). On the VM
-it is on debian's PATH; `./run` below needs `/srv/ribbeans/main`.
+it is on the agent's PATH; `./run` below needs `/srv/ribbeans/main`.
 
 What the install sets, with the by-hand equivalent of each:
 
@@ -314,10 +318,10 @@ The container 'ribbeans' is up — the proxy device is attached. Browse:
 The container ships with the agent unconfigured. `provision-full` runs
 unattended, so it skips the first run: nothing has asked for the first
 superuser, Google or pi's key. Run it yourself, with the installer's
-flags — it is on debian's PATH, so there is nothing to cd into:
+flags — it is on the agent's PATH, so there is nothing to cd into:
 
 ```console
-debian@ribbeans:~$ ribbeanssetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai
+ribbeansagent@ribbeans:~$ ribbeanssetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai
 ```
 
 The key from `--pi-key` is stored for pi (a sign-in provider's login
@@ -363,7 +367,7 @@ To create test users:
   TUI
   edits a throwaway `scratch/` copy of the repo; you review, then
   `deployscratch` checks + deploys to `main/` (server auto-reloads). Start it with
-  `./run pi` — in the container, `./localvm shell ribbeans` (debian)
+  `./run pi` — in the container, `./localvm shell ribbeans` (as `ribbeansagent`)
   then `pi`. See
   [Edit → test → deploy workflow](#edit--test--deploy-workflow).
 - **Async tasks + cron (Huey)** — Redis-backed background tasks and scheduled
@@ -441,11 +445,11 @@ set after provision is the site's origin: `set-domain`, by hand, rewrites
 Then one command builds everything (2G memory cap, postgres + redis
 localhost-only, caddy TLS, `/srv/ribbeans/main` (a `scratch/` sibling appears
 when you run `./run createscratch` there), systemd units
-`ribbeans_granian` + `ribbeans_huey` under the **less powerful `ribbeans` user**
+`ribbeans_granian` + `ribbeans_huey` under the **less powerful `ribbeansapp` user**
 — huey always enabled, `HUEY_WORKERS` ≥ 1 enforced at provisioning). The
-incus instance is named `ribbeans`; the operator + agent user is the
-image's default cloud user (`debian`; created + granted passwordless sudo
-on container images, cloud-init's grant on VMs) and gets the `pi`
+incus instance is named `ribbeans`; the operator + agent user is
+`ribbeansagent` — created on every image with passwordless sudo (an image
+that ships its own `debian` user keeps it, unused) — and gets the `pi`
 launcher on its PATH:
 
 ```bash
@@ -471,7 +475,7 @@ The internal-CA cert means a click-through warning (the supported mode):
   expiry), then `promotetosuperuser <email>` to unlock admin pages:
 
   ```bash
-  ./localvm runasribbeans ribbeans ./run djangomanage makeloginlink <email>
+  ./localvm runasapp ribbeans ./run djangomanage makeloginlink <email>
   ```
 
 **Everything else happens in the container**: `./run createscratch` → `pi`
@@ -542,7 +546,7 @@ and a footer reading `unknown` mean no provider is set up yet:
    ![pi /login zai — provider filtered, API key saved](docs/screenshots/pi/pi-login.png)
 
    pi confirms: Saved API key for Z.AI. `Credentials saved to
-   /home/debian/.pi/agent/auth.json` (per user; never in the repo or
+   /home/ribbeansagent/.pi/agent/auth.json` (per user; never in the repo or
    the env).
 
 2. **Select model**: type `/model` and type to filter — pick the
@@ -896,8 +900,8 @@ the local working tree; `--repo` runs the curl|bash for you — published),
 `./localvm delete <inst>`, `./localvm shell <inst>`,
 `./localvm backup <inst> <message…>` / `rewind <inst> <snap>`,
 `./localvm portforward <inst>`,
-`./localvm runasribbeans <inst> <cmd…>` (the sanctioned hop for commands
-that must run as the ribbeans user, e.g. the file-writing
+`./localvm runasapp <inst> <cmd…>` (the sanctioned hop for commands
+that must run as the ribbeansapp user, e.g. the file-writing
 `./run djangomanage collectstatic`).
 
 
@@ -998,10 +1002,10 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 ├── etc/
 │   ├── credentials/ribbeans/.env.vm      THE env file — every unit + ./run source it
 │   │                                     (the tracked deploy/template.env.txt + minted
-│   │                                     secrets; root:ribbeans 640)
+│   │                                     secrets; root:ribbeansapp 640)
 │   ├── systemd/system/
-│   │   ├── ribbeans_granian.service      web server (ASGI via uv, User=ribbeans)
-│   │   ├── ribbeans_huey.service         background/cron tasks (User=ribbeans)
+│   │   ├── ribbeans_granian.service      web server (ASGI via uv, User=ribbeansapp)
+│   │   ├── ribbeans_huey.service         background/cron tasks (User=ribbeansapp)
 │   │   ├── ribbeans_pgbackrest.service   nightly DB backup shim (fires
 │   │   │                                 `./run backupdb` — the logic lives in ./run)
 │   │   └── ribbeans_pgbackrest.timer     fires it 00:00 UTC (Persistent
@@ -1013,10 +1017,11 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 │   ├── redis/redis.conf                stock config + the maxmemory/noeviction block
 │   ├── ssh/sshd_config                stock config + the hardening block (VMs only)
 │   ├── sysctl.d/99-swap.conf           swappiness (with /swapfile + the fstab line)
-│   └── profile.d/pi.sh                 login notice for debian (from deploy/pi-notice.sh)
+│   └── sudoers.d/90-ribbeans-ribbeansagent  the agent's passwordless sudo
 ├── usr/local/bin/
 │   ├── pi                         the agent launcher (baked from deploy/pi.sh —
 │   │                               pure delegation to ./run pi; shadows npm's pi)
+│   ├── ribbeans-banner           the agent's shell banner: health + the pi hint
 │   ├── ribbeanssetup,             the first-run commands (installed from deploy/*.sh,
 │   │   ribbeanssuperuserloginlink same delegation: the first superuser and Google from the
 │   │                              installer's flags, and the report; a fresh login link)
@@ -1059,9 +1064,10 @@ creates what, when) lives in `deploy/inside-vm.sh`'s header.
 │                                  /srv/ribbeans: localvm copies .vmcache/ in)
 ├── var/lib/postgresql/            ribbeans_db + ribbeans_db_test (role ribbeans_user) — the
 │                                  databases provisioning creates from the env values
-├── home/ribbeans                 the less-powerful service user's home (runs the units)
+├── home/ribbeansapp              the less-powerful app user's home (nologin; runs the units)
+├── home/ribbeansagent            the operator: pi's credentials, the .bashrc banner hook
 └── also on PATH: node 24 LTS (NodeSource apt) + the pi CLI (npm -g) — the operator is
-   the default cloud user (debian), member of group ribbeans, full sudo
+   ribbeansagent, member of group ribbeansapp, full sudo
 ```
 
 ## Testing
@@ -1095,8 +1101,8 @@ Three tiers:
     superuser, and live-DB restore never touch such a VM)
   - replaces the VM's `ourapp/` with the Books test app
   - smokes the live stack over HTTPS on the VM's loopback (login link →
-    session, superuser gates, default-user + `pi`-launcher readiness)
-  - runs the agent's full scratch cycle as the default cloud user:
+    session, superuser gates, agent + `pi`-launcher readiness)
+  - runs the agent's full scratch cycle as ribbeansagent:
     `createscratch` (with both refusal guards) → marker edit →
     `deployscratch` provably live (marker served after the granian restart) →
     `cleanscratch`

@@ -2403,7 +2403,7 @@ for u in User.objects.all():
 ```
 
 ## Security & data access
-You run in a **terminal** — locally, or in the container as the debian
+You run in a **terminal** — locally, or in the container as the ribbeansagent
 user via `./localvm shell ribbeans` (which lands there directly — start the
 TUI with `pi`, the launcher that delegates to `./run pi`); there is
 no web surface in front of you. Mind the data-exfiltration surface:

@@ -1,7 +1,7 @@
 #!/bin/bash
 # localvm — the LOCAL test containers' single HOST-side interface: run
-# from the repo on your machine. (In-container, the ribbeans hop is
-# `sudo -u ribbeans -H` with /srv/ribbeans/main as cwd — `./run` sources the
+# from the repo on your machine. (In-container, the app hop is
+# `sudo -u ribbeansapp -H` with /srv/ribbeans/main as cwd — `./run` sources the
 # credentials env itself.)
 #
 # Every command names its instance (convention: `volatile-test-machine`
@@ -29,7 +29,7 @@
 # ./localvm provision-blank <inst> [--release N] [--no-forward]
 #   Launch the empty container (debian, 2G memory cap); prints the
 #   installer line. Refuses an existing instance. The repo's .vmcache/
-#   is copied in first (see Caches), under a ribbeans user created for it.
+#   is copied in first (see Caches), under a ribbeansapp user created for it.
 # ── Host: caches ──────────────────────────────────────────────────────
 # .vmcache/ in the repo (git-ignored, ~1.2G when warm) holds what every
 # provision would otherwise download: apt's archives, uv's and npm's
@@ -41,11 +41,11 @@
 #   database are gone (tar/pg_dump via incus exec first).
 #
 # ── Host: access ───────────────────────────────────────────────────────
-# ./localvm shell <inst>            shell in the container as debian
+# ./localvm shell <inst>            shell in the container as ribbeansagent
 # ./localvm portforward <inst>      point host :8443 at <inst>'s caddy —
 #                                     the only forward, moved off any
 #                                     other instance first
-# ./localvm runasribbeans <inst> <cmd…> one command as the ribbeans user
+# ./localvm runasapp <inst> <cmd…> one command as the ribbeansapp user
 #
 # ── Host: machine state (snapshots = backups) ──────────────────────────
 # ./localvm backup <inst> <message…>
@@ -53,11 +53,11 @@
 # ./localvm rewind <inst> <snapshot-name>
 #   In-place restore (incus snapshot restore).
 #
-# ── The ribbeans hop ────────────────────────────────────────────────────
-# ./localvm runasribbeans <inst> <cmd…>
-#   One command as the ribbeans service user, in <inst>: env sourced, repo
+# ── The app hop ───────────────────────────────────────────────────────
+# ./localvm runasapp <inst> <cmd…>
+#   One command as the ribbeansapp service user, in <inst>: env sourced, repo
 #   cwd — the admin commands in README § VM (e.g. the one-time login
-#   link: runasribbeans ribbeans ./run djangomanage makeloginlink <email>).
+#   link: runasapp ribbeans ./run djangomanage makeloginlink <email>).
 
 set -euo pipefail
 
@@ -66,14 +66,14 @@ deploy_dir="$repo_dir/deploy"
 image_family="images:debian"      # + /$release at launch
 cache_dir="$repo_dir/.vmcache"    # the shared caches (git-ignored)
 # name:container path[:owner] — each copies $cache_dir/<name> in. An
-# owner takes the tree; the rest lands as root's. ribbeans's and root's npm
-# caches stay apart: what ribbeans writes must never be read by root.
+# owner takes the tree; the rest lands as root's. ribbeansapp's and root's npm
+# caches stay apart: what ribbeansapp writes must never be read by root.
 _cache_copies=(
   "apt:/var/cache/apt/archives"
-  "uv:/home/ribbeans/.cache/uv:ribbeans"
-  "npm:/home/ribbeans/.npm:ribbeans"
+  "uv:/home/ribbeansapp/.cache/uv:ribbeansapp"
+  "npm:/home/ribbeansapp/.npm:ribbeansapp"
   "npm-root:/root/.npm"
-  "playwright:/usr/local/share/playwright-browsers:ribbeans"
+  "playwright:/usr/local/share/playwright-browsers:ribbeansapp"
 )
 
 usage() {
@@ -81,7 +81,7 @@ usage() {
   echo "  provision-full <inst> [--repo <url>] [--ref <ref>] [--release N] [--no-forward]" >&2
   echo "  provision-blank <inst> [--release N] [--no-forward]" >&2
   echo "  delete <inst> | shell <inst> | portforward <inst>" >&2
-  echo "  runasribbeans <inst> <command…>" >&2
+  echo "  runasapp <inst> <command…>" >&2
   echo "  backup <inst> <message…> | rewind <inst> <snapshot>" >&2
   [[ -n "${1:-}" ]] && echo "  $1" >&2
   exit 1
@@ -140,12 +140,12 @@ The container '$1' is up — the proxy device is attached. Browse:
 Get in / administer:
   ./localvm shell $1
 provision-full runs unattended and skips the first-run setup. In that
-shell, run it once, as debian — the installer's flags. --pi-key is stored
+shell, run it once, as ribbeansagent — the installer's flags. --pi-key is stored
 for pi; a sign-in provider's login runs there. Then the report says
 whether pi answered the test prompt:
   ribbeanssetup --base-url https://localhost:8443 --first-name Jane --last-name Doe --email jane@example.com --pi-provider zai --pi-key <key>
 A one-time link for an existing user:
-  ./localvm runasribbeans $1 ./run djangomanage makeloginlink <email>
+  ./localvm runasapp $1 ./run djangomanage makeloginlink <email>
 EOF
 }
 
@@ -274,9 +274,9 @@ provision-blank() {
     fi
     sleep 1
   done
-  # Two caches land under /home/ribbeans, so the user comes first: the
-  # installer's phase 1 then skips useradd (id ribbeans succeeds).
-  incus exec "$instance" -- sh -c 'id ribbeans >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ribbeans'
+  # Two caches land under /home/ribbeansapp, so the user comes first (same
+  # flags as the provisioner): its phase 1 then skips the useradd.
+  incus exec "$instance" -- sh -c 'id ribbeansapp >/dev/null 2>&1 || useradd --create-home --shell /usr/sbin/nologin ribbeansapp'
   _copy_caches "$instance"
   [ "$forward" = "yes" ] && portforward "$instance"
 
@@ -402,25 +402,25 @@ shell() { # <instance>
   [ -n "$instance" ] || usage "shell needs an instance name"
   [ $# -eq 1 ] || usage "shell takes exactly one instance name"
   # Lands as the operator principal once the provisioner created it; a
-  # blank container has no debian yet — root there (the install step's
+  # blank container has no ribbeansagent yet — root there (the install step's
   # context; root is one `sudo -i` away after install).
-  if incus exec "$instance" -- id debian >/dev/null 2>&1; then
-    exec incus exec "$instance" -- su -l debian
+  if incus exec "$instance" -- id ribbeansagent >/dev/null 2>&1; then
+    exec incus exec "$instance" -- su -l ribbeansagent
   fi
   exec incus exec "$instance" -- bash
 }
 
-# One command as the ribbeans service user, in the named instance. The
+# One command as the ribbeansapp service user, in the named instance. The
 # env/cwd/PATH dance lives HERE, in one named place (never re-typed at
 # call sites): any command, run from /srv/ribbeans/main with the credentials
 # env sourced — the admin commands in README § VM (e.g. the one-time
-# login link: runasribbeans ribbeans ./run djangomanage makeloginlink <email>).
-runasribbeans() { # <instance> <command…>
-  [ -n "${1:-}" ] || usage "runasribbeans needs an instance name"
+# login link: runasapp ribbeans ./run djangomanage makeloginlink <email>).
+runasapp() { # <instance> <command…>
+  [ -n "${1:-}" ] || usage "runasapp needs an instance name"
   local instance="$1"
   shift
-  [ $# -gt 0 ] || usage "runasribbeans needs a command"
-  incus exec "$instance" -- sudo -u ribbeans -H \
+  [ $# -gt 0 ] || usage "runasapp needs a command"
+  incus exec "$instance" -- sudo -u ribbeansapp -H \
     bash -c 'set -a; . /etc/credentials/ribbeans/.env.vm; set +a; cd /srv/ribbeans/main || exit 1; exec "$@"' ribbeans "$@"
 }
 

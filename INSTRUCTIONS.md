@@ -60,7 +60,7 @@ function lives depends on its role:
   command names its instance (`volatile-test-machine` = checkframework2's
   disposable one) —
   the HOST driver (`./localvm provision-full <inst>|provision-blank|delete|shell|…`)
-  and `runasribbeans <inst> <cmd…>`, the run-as-ribbeans hop.
+  and `runasapp <inst> <cmd…>`, the run-as-app hop.
 - `deploy/install.sh` — the production entry: curl|bash'd as root inside a
   fresh VM; checks the operator's flags, builds the payload from a
   published git ref, execs the provisioner, then starts the first run
@@ -99,15 +99,15 @@ incus exec ribbeans -- sudo bash /srv/ribbeans/main/deploy/inside-vm.sh fake-smo
 
 **Wrong** — re-typing the env/cwd/PATH dance for every app command:
 ```bash
-incus exec ribbeans -- sudo -u ribbeans -H bash -c \
+incus exec ribbeans -- sudo -u ribbeansapp -H bash -c \
   'set -a; . /etc/credentials/ribbeans/.env.vm; set +a; cd /srv/ribbeans/main; ./run djangomanage makeloginlink <email>'
 ```
 
-**Right** — one command as the ribbeans user goes through `localvm`'s
-`runasribbeans` wrapper (env sourced, repo cwd — the dance lives in the
+**Right** — one command as the ribbeansapp user goes through `localvm`'s
+`runasapp` wrapper (env sourced, repo cwd — the dance lives in the
 wrapper, not at the call site):
 ```bash
-./localvm runasribbeans ribbeans ./run djangomanage makeloginlink <email>
+./localvm runasapp ribbeans ./run djangomanage makeloginlink <email>
 ```
 
 **Right** — a whole guest-side job (decisions included) lives in one

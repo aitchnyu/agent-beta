@@ -1,21 +1,28 @@
+Jetbrains keymap
+Kilo agent
+Git view, blame, see old commits
+
 does script create debian user? Yes, and its a nonstandard user
 create ribbeansagent (can sudo) and ribbeansapp
 we should `su ribbeansagent` and see the banner
 Report disk space and system health
+Show banner
+
+Notification link is stupid. Kind should be after content
+Limit width of page, center it.
 
 Maybe stupid idea:
 add ssh key for debian while provisioning
 should ban password login?
 report if keys are installed on first run
 
-Notification link is stupid. Kind should be after content
-Limit width of page, center it.
-
 ribbeans org/repo - local push, CI?
 Agents can search stuff and generate own provision command from main site
 Curl bash link from ribbeans.com?
 Desec dns docs
 org/reponame with main thing, landing page
+
+Put media and backups elsewhere?
 
 Lets make a chore tracker. We should have chores which have a repetition schedule of either days per week or every N days/weeks/months. It shows chores from earliest to latest due date. Any logged in user can create and complete an instance. Chore titles are clickable links that leads to details page where we can see past instances (who and when completed it) and edit. We can archive chores too and view them with a filter.
 Test with changing site theme. Generate color schemes. Then try to upgrade to postgis. And file uploads.
@@ -33,7 +40,6 @@ Shellcheck and format?
 Ty + django
 Maki agent with rtk. Keep own extensions
 clean the disk after installs?
-test vm from outside, .ssh for debian user etc
 https://blog.gaborkoos.com/posts/2026-11-12-Your-JS-Error-Is-Lying-to-You/
 
 Admin file uploads - admin can download, both agent and admin can pass files back and forth

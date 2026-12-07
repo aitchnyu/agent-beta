@@ -36,13 +36,13 @@
 #   the caddy site again, and restarts the services that read them.
 #
 # ── The fs this provision creates/touches (phase in parens) ────────────────
-#   /                             users (1): ribbeans + the default cloud user
-#   │                             (joins group ribbeans); VM-only hardening (5):
+#   /                             users (1): ribbeansapp (nologin, no sudo) +
+#   │                             ribbeansagent (full sudo); VM-only hardening (5):
 #   │                             ufw default-deny, ssh limited + 80/443; sshd;
 #   │                             unattended-upgrades
 #   ├── etc/
-#   │   ├── credentials/ribbeans/       750 root:ribbeans (3)
-#   │   │   └── .env.vm                 640 root:ribbeans — the template + minted
+#   │   ├── credentials/ribbeans/       750 root:ribbeansapp (3)
+#   │   │   └── .env.vm                 640 root:ribbeansapp — the template + minted
 #   │   │                               SECRET_KEY/DB_PASSWORD/VAPID (3)
 #   │   ├── ssh/sshd_config       + the ribbeans-vm hardening block (5)
 #   │   ├── systemd/system/
@@ -56,16 +56,17 @@
 #   │   │   ├── Caddyfile           + "import sites/*.caddy" (5, guarded)
 #   │   │   └── sites/ribbeans.caddy the app site, 644 (4)
 #   │   ├── redis/redis.conf     + maxmemory block (5, guarded)
-#   │   └── profile.d/pi.sh      login-shell notice: type pi (2)
+#   │   └── sudoers.d/90-ribbeans-ribbeansagent  440: the agent, passwordless (1)
 #   ├── usr/local/bin/
 #   │   ├── pi                            agent launcher (2)
+#   │   ├── ribbeans-banner               the agent shell banner: health + pi hint (2)
 #   │   ├── ribbeanssetup                 post-provision setup: superuser, Google, a report of commands
 #   │   ├── ribbeanssuperuserloginlink    the first superuser's login link (2)
 #   │   └── fd                            symlink → fdfind (1); uv, node ride
 #   │                                     apt/npm/NodeSource repos; caddy rides the
 #   │                                     GitHub-release .deb (1)
-#   ├── srv/ribbeans/             775 ribbeans:ribbeans (1)
-#   │   ├── main/                 the seed extract, ribbeans-owned, g+w (2)
+#   ├── srv/ribbeans/             775 ribbeansapp:ribbeansapp (1)
+#   │   ├── main/                 the seed extract, app-owned, g+w (2)
 #   │   │   ├── dbbackups/        postgres 700 — self-contained pgbackrest
 #   │   │   │                     repo (2; stanza-create 6)
 #   │   │   ├── .git              first commit = provisioned baseline (8)
@@ -83,10 +84,10 @@
 #
 # Usage: inside-vm.sh {provision|seed-commit|bootstrap|playwright-prereqs|playwright-verify|set-domain <https origin>}
 #   provision          as ROOT — the one the driver execs (all phases)
-#   seed-commit        as ribbeans — self-dispatched by phase 8
-#   bootstrap          as ribbeans — self-dispatched by phase 9
+#   seed-commit        as ribbeansapp — self-dispatched by phase 8
+#   bootstrap          as ribbeansapp — self-dispatched by phase 9
 #   playwright-prereqs  as ROOT — phase 10's, or by hand to redo it
-#   playwright-verify  as ribbeans — self-dispatched by phase 10
+#   playwright-verify  as ribbeansapp — self-dispatched by phase 10
 #   set-domain         as ROOT — after provisioning, by hand
 
 set -Eeuo pipefail
@@ -103,6 +104,13 @@ _PI_NPM_VERSION="1.6.1"
 # apt repo upstream documents began answering 402 "repository restricted";
 # the SAME official .deb rides caddyserver/caddy GitHub releases).
 _CADDY_VERSION="2.11.7"
+# The two accounts the provisioner creates on every image:
+# - most clouds ship root only; an image's own debian user stays, unused
+# - the agent (full sudo): runs the installer and pi
+# - the app user, also its group (no sudo, no login shell): runs the
+#   services and owns the tree
+_AGENT_USER="ribbeansagent"
+_APP_USER="ribbeansapp"
 # Playwright's system packages for its native debian13-x64 platform (tools +
 # chromium libraries, from playwright 1.63's registry). They ride phase 1's
 # apt; phase 10 refuses if playwright wants one this list lacks.
@@ -253,28 +261,24 @@ provision() {
 
   # ── Phase 1/11: machine — users, packages, node, pi, caddy, uv, swap ───
   _banner "==> [1/11] machine (users, apt, node, pi, caddy, uv, swap, redis)"
-  _step "    users: ribbeans (less powerful) + the default cloud user (powerful)"
+  _step "    users: $_APP_USER (less powerful) + $_AGENT_USER (powerful)"
   # Idempotent: useradd dies under set -e if the user already exists.
-  id ribbeans >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ribbeans
-  # THE powerful user: the default cloud user (debian), granted full
-  # passwordless sudo below.
-  # - VM images and cloud instances ship it; container images don't —
-  #   the useradd self-skips where it exists.
-  local op_user="debian"
-  id "$op_user" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$op_user"
-  # Passwordless sudo for it. Cloud-init grants this on VM images;
-  # containers created the user bare, so grant it here (idempotent —
-  # an existing cloud-init grant is equivalent).
-  if [ ! -f "/etc/sudoers.d/90-ribbeans-$op_user" ]; then
-    printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$op_user" > "/etc/sudoers.d/90-ribbeans-$op_user"
-    chmod 440 "/etc/sudoers.d/90-ribbeans-$op_user"
+  id "$_APP_USER" >/dev/null 2>&1 \
+    || useradd --create-home --shell /usr/sbin/nologin "$_APP_USER"
+  id "$_AGENT_USER" >/dev/null 2>&1 \
+    || useradd --create-home --shell /bin/bash "$_AGENT_USER"
+  # Passwordless sudo for the agent, written once.
+  if [ ! -f "/etc/sudoers.d/90-ribbeans-$_AGENT_USER" ]; then
+    printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$_AGENT_USER" \
+      > "/etc/sudoers.d/90-ribbeans-$_AGENT_USER"
+    chmod 440 "/etc/sudoers.d/90-ribbeans-$_AGENT_USER"
   fi
-  # group-ribbeans-writable: ribbeans runs everything here, the operator edits too.
-  install -d -m775 -o ribbeans -g ribbeans "$appdir"
-  # default user joins the ribbeans group → reads the creds env (root:ribbeans 640).
-  usermod -aG ribbeans "$op_user"
-  # `journalctl -u ribbeans_*` works without sudo.
-  usermod -aG systemd-journal ribbeans
+  # Group-app-writable: the app user runs everything here, the agent edits too.
+  install -d -m775 -o "$_APP_USER" -g "$_APP_USER" "$appdir"
+  # The agent joins the app group → reads the creds env (root:ribbeansapp 640).
+  usermod -aG "$_APP_USER" "$_AGENT_USER"
+  # `journalctl -u ribbeans_*` works without sudo for the agent.
+  usermod -aG systemd-journal "$_AGENT_USER"
   # commit marker = GIT_COMMITTER_NAME env (creds file); a global git
   # identity would OVERRIDE env vars — so none is ever set here.
 
@@ -314,11 +318,11 @@ provision() {
   # untrusted. Create pi's state dirs AS the operator user (this script
   # runs as root — a root-owned ~/.pi would strand pi's own writes and
   # hide the trust file).
-  install -d -o "$op_user" -g "$op_user" -m 700 \
-    "/home/$op_user/.pi" "/home/$op_user/.pi/agent"
+  install -d -o "$_AGENT_USER" -g "$_AGENT_USER" -m 700 \
+    "/home/$_AGENT_USER/.pi" "/home/$_AGENT_USER/.pi/agent"
   printf '{\n  "/srv/ribbeans": true\n}\n' \
-    | install -o "$op_user" -g "$op_user" -m 600 /dev/stdin \
-      "/home/$op_user/.pi/agent/trust.json"
+    | install -o "$_AGENT_USER" -g "$_AGENT_USER" -m 600 /dev/stdin \
+      "/home/$_AGENT_USER/.pi/agent/trust.json"
 
   _step "    caddy (official GitHub-release .deb, version-pinned)"
   local caddy_arch caddy_deb
@@ -339,7 +343,7 @@ provision() {
   # the app units sandbox /home away (ProtectHome) — a .venv python
   # symlinked into a home is unreadable at unit start. VMs with a system
   # Python never download anything; containers (no system 3.15) do.
-  install -d -o ribbeans -g ribbeans /usr/local/share/uv/python
+  install -d -o "$_APP_USER" -g "$_APP_USER" /usr/local/share/uv/python
 
   # The swap dance — VMs only: containers can't swapon or set the global
   # vm.* sysctls (not namespaced); the HOST kernel owns memory there.
@@ -365,20 +369,21 @@ provision() {
 
   # ── Phase 2/11: seed — extract /srv/ribbeans/main from the tarball ─────
   _banner "==> [2/11] seed /srv/ribbeans/main (tarball from the tracked working tree)"
-  install -d -o ribbeans -g ribbeans "$maindir"
+  install -d -o "$_APP_USER" -g "$_APP_USER" "$maindir"
   tar xzf /tmp/ribbeans-seed.tgz -C "$maindir"
-  # Own the tree as ribbeans:
+  # Own the tree as the app user:
   #   - main tree: the agent's user edits it (builds, git resets)
   #   - dbbackups/: PRUNED — stays postgres-owned (pgbackrest runs as
   #     postgres and refuses root); "-path <dir> -prune" is find's
   #     skip, cutting the subtree so the -exec beyond -o never fires
   #     inside it
-  find "$maindir" -path "$maindir/dbbackups" -prune -o -exec chown ribbeans:ribbeans {} +
+  find "$maindir" -path "$maindir/dbbackups" -prune -o \
+    -exec chown "$_APP_USER:$_APP_USER" {} +
   # Group-write the tree (like the enclosing /srv/ribbeans 775):
   #   - main tree: chown alone leaves 644/755 files — the next build
-  #     as the default user dies on ribbeans-owned dirs without g+w
+  #     as the agent dies on app-owned dirs without g+w
   #   - dbbackups/: PRUNED — the repo stays mode 700; g+w would open
-  #     it to the ribbeans group
+  #     it to the app group
   find "$maindir" -path "$maindir/dbbackups" -prune -o -exec chmod g+w {} +
   # Nightly-backup substrate: dbbackups/ is the self-contained
   # pgbackrest repo (chunks + WAL archive together — copying the one
@@ -400,26 +405,30 @@ provision() {
   sed "s|@PI_BIN@|$pi_bin|" "$maindir/deploy/pi.sh" > /usr/local/bin/pi
   chmod 755 /usr/local/bin/pi
   # The operator's first-run commands: the same delegation as pi, with no
-  # placeholder to bake (deploy/install.sh runs ribbeanssetup once, as debian).
+  # placeholder to bake (deploy/install.sh runs ribbeanssetup once, as the agent).
   install -m 755 "$maindir/deploy/ribbeanssetup.sh" /usr/local/bin/ribbeanssetup
   install -m 755 "$maindir/deploy/ribbeanssuperuserloginlink.sh" /usr/local/bin/ribbeanssuperuserloginlink
 
-  # The login-shell notice: deploy/pi-notice.sh, copied as is.
-  install -m 644 "$maindir/deploy/pi-notice.sh" /etc/profile.d/pi.sh
+  # The agent's banner (health + the pi hint) on every interactive shell.
+  install -m 755 "$maindir/deploy/banner.sh" /usr/local/bin/ribbeans-banner
+  grep -q 'ribbeans-banner' "/home/$_AGENT_USER/.bashrc" || printf '%s\n' \
+    '# ribbeans: health + agent banner on every interactive shell' \
+    '[ -r /usr/local/bin/ribbeans-banner ] && . /usr/local/bin/ribbeans-banner' \
+    >> "/home/$_AGENT_USER/.bashrc"
 
   # ── Phase 3/11: credentials env — install + mint the machine secrets ───
   _banner "==> [3/11] credentials env + machine secrets"
-  install -d -o root -g ribbeans -m 750 "$creds_dir"
+  install -d -o root -g "$_APP_USER" -m 750 "$creds_dir"
   # The phase-0 probe — the SAME bytes that were validated — pinned at
-  # birth (root:ribbeans 640, no umask window); the mint below fills its three
+  # birth (root:ribbeansapp 640, no umask window); the mint below fills its three
   # @NAME@ placeholders.
-  install -o root -g ribbeans -m 640 "$template" "$creds_env"
+  install -o root -g "$_APP_USER" -m 640 "$template" "$creds_env"
 
   # BASE_URL env override: the operator's origin replaces the template's
   # BASE_URLS line in the INSTALLED env (Django + every unit
   # source this file, not the template). Runs BEFORE the mint —
   # sed -i swaps the inode (root:root 644 under the pinned umask), but
-  # the mint re-pins the final file root:ribbeans 640 via its .new install;
+  # the mint re-pins the final file root:ribbeansapp 640 via its .new install;
   # at sed time no secret exists in the file yet.
   if [ -n "$BASE_URL" ]; then
     _step "    BASE_URLS = $base_url (env override)"
@@ -438,13 +447,13 @@ provision() {
   # System python3 (no venv until phase 9) + apt's python3-cryptography.
   new_vapid="$(python3 "$seed_deploy/gen-vapid.py")"
 
-  # Fill the @NAME@ tokens in place — the .new file is born root:ribbeans 640
+  # Fill the @NAME@ tokens in place — the .new file is born root:ribbeansapp 640
   # (install), awk fills it, and mv swaps it onto the final name carrying
   # that mode; the env file never holds a secret with a wrong mode. Secrets
   # travel via ENVIRON (not argv — no ps exposure), and gsub-in-place keeps
   # each line's surrounding text. Minted values are hex/base64url, so no
   # gsub-special char (`&`, `\`) can appear in a replacement.
-  install -o root -g ribbeans -m 640 /dev/null "$creds_env.new"
+  install -o root -g "$_APP_USER" -m 640 /dev/null "$creds_env.new"
   # Exported INSIDE a subshell — awk's ENVIRON needs exports, lets do them locally
   (
     export SECRET_KEY_NEW="$new_secret"
@@ -651,12 +660,12 @@ SQL
 
   # ── Phase 8/11: first commit — the provisioned baseline ────────────────
   _banner "==> [8/11] git init + first commit in /srv/ribbeans/main"
-  # Self-dispatch as ribbeans (see the seed_commit subcommand at the bottom).
-  sudo -u ribbeans -H bash "$0" seed-commit
+  # Self-dispatch as the app user (see the seed_commit subcommand at the bottom).
+  sudo -u "$_APP_USER" -H bash "$0" seed-commit
 
-  # ── Phase 9/11: bootstrap the app as ribbeans ──────────────────────────
+  # ── Phase 9/11: bootstrap the app as the app user ───────────────────────────
   _banner "==> [9/11] bootstrap (uv sync, npm install, npm build, migrate, collectstatic)"
-  sudo -u ribbeans -H bash "$0" bootstrap
+  sudo -u "$_APP_USER" -H bash "$0" bootstrap
 
   # ── Phase 10/11: playwright's prerequisites + /tmp hygiene ──────────────
   _banner "==> [10/11] playwright: deps check, chromium headless shell, launch check"
@@ -681,7 +690,7 @@ SQL
   esac
 }
 
-# ── phases 8-10; their ribbeans steps are self-dispatched through "$0" ───
+# ── phases 8-10; their app-user steps are self-dispatched through "$0" ───
 
 # The first commit marking the provisioned baseline: main/ is its OWN repo
 # (the seed ships no .git; /srv/ribbeans is not one — scratch/ is external).
@@ -689,7 +698,7 @@ seed_commit() {
   set -a; . "$creds_env"; set +a
   cd "$maindir"
   git init -q
-  # Group-shared: the default cloud user (the pi TUI) commits here too —
+  # Group-shared: the agent (the pi TUI) commits here too —
   # sharedRepository + the chmod fix what init made under the umask.
   git config core.sharedRepository group
   chmod -R g+w .git
@@ -739,13 +748,13 @@ install_playwright_prereqs() { # root
       ;;
   esac
 
-  # The shared cache, outside /srv/ribbeans. Without its path, root and ribbeans would use two caches.
+  # The shared cache, outside /srv/ribbeans. Without its path, root and the app user would use two.
   local browsers="$(_envval PLAYWRIGHT_BROWSERS_PATH "$creds_env")"
   if [ -z "$browsers" ]; then
     echo "REFUSING: PLAYWRIGHT_BROWSERS_PATH is not in $creds_env." >&2
     exit 1
   fi
-  install -d -o ribbeans -g ribbeans -m 775 "$browsers"
+  install -d -o "$_APP_USER" -g "$_APP_USER" -m 775 "$browsers"
 
   # The credentials env is scoped to the subshell.
   _banner "==> playwright: system libraries check, chromium headless shell"
@@ -764,13 +773,14 @@ install_playwright_prereqs() { # root
     _step "    chromium headless shell (downloaded to the shared cache)"
     uv run --no-sync --directory "$maindir" python -m playwright install --only-shell chromium
   )
-  chown -R ribbeans:ribbeans "$browsers"  # root downloaded; ribbeans must be able to install here later
+  # root downloaded; the app user must be able to install here later.
+  chown -R "$_APP_USER:$_APP_USER" "$browsers"
 
-  # The real assertion: the shell must launch as ribbeans, who runs the tests.
-  sudo -u ribbeans -H bash "$0" playwright-verify
+  # The real assertion: the shell must launch as the app user, who runs the tests.
+  sudo -u "$_APP_USER" -H bash "$0" playwright-verify
 }
 
-playwright_verify() { # ribbeans — the headless shell must launch
+playwright_verify() { # as the app user — the headless shell must launch
   set -a; . "$creds_env"; set +a
   cd "$maindir"
   if ! uv run --no-sync python - <<'PY'
@@ -862,14 +872,14 @@ set_domain() { # <https origin>
 
 case "${1:-}" in
   provision) provision ;;        # root — the one the driver execs
-  seed-commit) seed_commit ;;    # ribbeans — phase 8
-  bootstrap) bootstrap ;;        # ribbeans — phase 9
+  seed-commit) seed_commit ;;    # as the app user — phase 8
+  bootstrap) bootstrap ;;        # as the app user — phase 9
   playwright-prereqs)
     # By hand: no banner, the failing command's own last line is the cause.
     trap - ERR
     install_playwright_prereqs
     ;;  # root — phase 10's, or by hand
-  playwright-verify) playwright_verify ;;  # ribbeans — phase 10
+  playwright-verify) playwright_verify ;;  # as the app user — phase 10
   set-domain)
     # No PROVISION FAILED banner: the failing command's own last line is
     # the cause.

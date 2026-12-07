@@ -361,7 +361,7 @@ def _link_or_copy_tree(src: Path, dst: Path) -> None:
     """Hardlink-copy a tree when the OS allows it, plain copy otherwise.
 
     Dev on the Mac: same owner — instant, zero extra disk. On the VM,
-    Linux's protected_hardlinks blocks the default user from hardlinking
+    Linux's protected_hardlinks blocks the agent from hardlinking
     files it can only read — bare cp -al dies halfway and leaves a
     HOLLOW .venv that uv then refuses.
     """
@@ -772,8 +772,8 @@ class Deployscratch(Command):
         print(
             f"Deploying {SCRATCH_DIR}/ → {MAIN_DIR}/ (--delete, excluding .git + gitignored/runtime dirs)…"
         )
-        # sudo rsync: non-root can't preserve attrs on ribbeans-owned files
-        # (exit 23), and scratch's files are default-user-owned. `.git` never
+        # sudo rsync: non-root can't preserve attrs on app-owned files
+        # (exit 23), and scratch's files are agent-owned. `.git` never
         # rides a deploy: scratch only borrowed main's history (git never
         # lists it, so no derived exclude covers it).
         excludes = rsync_excludes_file(r"^(djangoapp/static|frontend/dist)/", SCRATCH_DIR, MAIN_DIR)
@@ -789,9 +789,9 @@ class Deployscratch(Command):
         )
         excludes.unlink(missing_ok=True)
         step_banner("rsync")
-        # Own the tree as ribbeans AND group-write it (scratch's files arrive
-        # default-user-owned; chown alone leaves rsync's 644/755 without g+w
-        # — the next default-user build dies on ribbeans-owned dirs). dbbackups/
+        # Own the tree as ribbeansapp AND group-write it (scratch's files arrive
+        # agent-owned; chown alone leaves rsync's 644/755 without g+w
+        # — the next agent build dies on app-owned dirs). dbbackups/
         # stays postgres-owned and mode 700; .venv/ + frontend/node_modules/
         # never ride the deploy rsync, so re-owning ~50k files of build
         # state would be pure waste — both PRUNED, on both sweeps.
@@ -816,7 +816,7 @@ class Deployscratch(Command):
             "-o",
             "-exec",
             "chown",
-            "ribbeans:ribbeans",
+            "ribbeansapp:ribbeansapp",
             "{}",
             "+",
         )

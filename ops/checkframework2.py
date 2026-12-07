@@ -1,7 +1,7 @@
 r"""gate — checkframework2's in-container acceptance battery.
 
 TESTING ONLY — no operator surface lives here (that's localvm's
-runasribbeans, host-side). Runs INSIDE the container as ROOT, after the
+runasapp, host-side). Runs INSIDE the container as ROOT, after the
 host (run's checkframework2) provisioned the instance fresh:
 
     incus exec volatile-test-machine -- \\
@@ -37,7 +37,7 @@ GATE_BASE = "https://localhost"
 MAIN_DIR = Path("/srv/ribbeans/main")
 SCRATCH_DIR = Path("/srv/ribbeans/scratch")
 CREDS_ENV = Path("/etc/credentials/ribbeans/.env.vm")
-OP_USER = "debian"  # provisioning (inside-vm.sh) names the same user
+OP_USER = "ribbeansagent"  # provisioning (inside-vm.sh) names the same user
 
 # curl -k equivalent: the loopback site's internal CA is the supported mode.
 _SSL_CTX = ssl.create_default_context()
@@ -53,15 +53,15 @@ def die(what: str) -> NoReturn:
     shell.die(f"FAILED: {what}")
 
 
-# ── the sudo shims (same env/cwd dance localvm's runasribbeans owns) ────────
+# ── the sudo shims (same env/cwd dance localvm's runasapp owns) ─────────
 
 
-def _as_ribbeans(*cmd: str) -> None:
-    """Run cmd as the ribbeans user: creds env sourced, repo cwd, then exec."""
+def _as_app(*cmd: str) -> None:
+    """Run cmd as the app user: creds env sourced, repo cwd, then exec."""
     _shim(
         "sudo",
         "-u",
-        "ribbeans",
+        "ribbeansapp",
         "-H",
         "bash",
         "-c",
@@ -71,11 +71,11 @@ def _as_ribbeans(*cmd: str) -> None:
     )
 
 
-def _capture_ribbeans(*cmd: str) -> str:
+def _capture_app(*cmd: str) -> str:
     return _capture(
         "sudo",
         "-u",
-        "ribbeans",
+        "ribbeansapp",
         "-H",
         "bash",
         "-c",
@@ -86,7 +86,7 @@ def _capture_ribbeans(*cmd: str) -> str:
 
 
 def _as_default(script: str) -> None:
-    """Run a bash script as the default cloud user.
+    """Run a bash script as the agent.
 
     Creds env sourced, repo cwd, uv on PATH. The agent assert bodies
     (browsers, playwright probe, the scratch lifecycle) ride this shim.
@@ -183,7 +183,7 @@ def _expect_refusal(*cmd: str) -> None:
 
 
 def _expect_default_refusal(script: str) -> None:
-    """Expect a default-user-shim script to refuse (nonzero exit)."""
+    """Expect an agent-shim script to refuse (nonzero exit)."""
     process = subprocess.run(
         [
             "sudo",
@@ -242,7 +242,7 @@ def _step_refuse_unless_safe() -> None:
     # The battery destroys DB state — never real users: refuse unless
     # every user is *@gate.test or the smoke user (any other user is real
     # data, no override).
-    users = _capture_ribbeans(
+    users = _capture_app(
         "./run",
         "djangomanage",
         "listusers",
@@ -272,26 +272,26 @@ def _step_overlay_testapp() -> None:
         MAIN_DIR / "ourapp",
         symlinks=True,  # cp -a semantics: copy the LINK, not the target
     )
-    # ribbeans-owned and group-writable: the default cloud user (group
-    # ribbeans) edits it through the scratch cycle. ADDITIVE g+w (mode |
+    # App-owned and group-writable: the agent (group
+    # ribbeansapp) edits it through the scratch cycle. ADDITIVE g+w (mode |
     # S_IWGRP) — the old find -exec chmod g+w kept exec bits.
     for root, _dirs, files in os.walk(MAIN_DIR / "ourapp"):
         root_path = Path(root)
-        shutil.chown(root_path, "ribbeans", "ribbeans")
+        shutil.chown(root_path, "ribbeansapp", "ribbeansapp")
         root_path.chmod(root_path.stat().st_mode | stat.S_IWGRP)
         for name in files:
             path = root_path / name
-            shutil.chown(path, "ribbeans", "ribbeans")
+            shutil.chown(path, "ribbeansapp", "ribbeansapp")
             path.chmod(path.stat().st_mode | stat.S_IWGRP)
 
 
 def _step_smoke_superuser() -> None:
     """Migrate, create the smoke superuser, restart granian (setup 2/3)."""
     print("\n=== Setup 2/3: migrate, create the smoke superuser ===")
-    _as_ribbeans("uv", "run", "--no-sync", "python", "manage.py", "migrate", "--noinput")
+    _as_app("uv", "run", "--no-sync", "python", "manage.py", "migrate", "--noinput")
     # Idempotent: the battery leaves its users in place, so a rerun starts
     # from a DB that may already hold the smoke user; --if-absent skips then.
-    _as_ribbeans(
+    _as_app(
         "uv",
         "run",
         "--no-sync",
@@ -316,7 +316,7 @@ def _step_login_link() -> str:
     in-VM asserts want the :443 base, so only the PATH is lifted.
     """
     print("\n=== Setup 3/3: issue the one-time superuser login link ===")
-    link_output = _capture_ribbeans(
+    link_output = _capture_app(
         "uv", "run", "--no-sync", "python", "manage.py", "makeloginlink", "framework@example.com"
     )
     login_url: str = json.loads(link_output)["login_url"]
@@ -370,7 +370,7 @@ def gate() -> None:
 
 def _asserts_agent() -> None:
     """Assert pi-launcher preconditions + the playwright probe (asserts 5-6)."""
-    print("\n=== Assert 5: default user can run pi ===")
+    print("\n=== Assert 5: the agent can run pi ===")
     # The launcher must be OUR wrapper, not npm's own binary (same name,
     # earlier on PATH only because /usr/local/bin precedes /usr/bin); and
     # the two first-run commands ride beside it.
@@ -381,11 +381,11 @@ def _asserts_agent() -> None:
         '. /etc/credentials/ribbeans/.env.vm 2>/dev/null && test -n "${SECRET_KEY:-}"'
     )
 
-    print("\n=== Assert 6: playwright browsers launch as the default user ===")
+    print("\n=== Assert 6: playwright browsers launch for the agent ===")
     # Postcondition 1: the shared browser cache is nonempty and readable
     browsers = _capture_default('exec ls "$PLAYWRIGHT_BROWSERS_PATH" | sed -n "1,3p"')
     if not browsers.strip():
-        die("shared browser cache empty or unreadable as the default user")
+        die("shared browser cache empty or unreadable for the agent")
     # Postcondition 2: headless chromium actually LAUNCHES as the default
     # user (exit 0; the OK line is operator output, the exit code is the assert)
     # ruff-format: off
@@ -508,7 +508,7 @@ def _retry_probe(path: str = "/") -> bytes:
     die(f"probe never recovered after deployscratch restart: {last_error}")
 
 
-# ── the agent-* wrappers (assert bodies as the default cloud user) ──────
+# ── the agent-* wrappers (assert bodies as the agent) ──────────────────
 
 
 def _agent_scratch_clean() -> None:
@@ -522,7 +522,7 @@ def _agent_scratch_create() -> None:
     _default_run("createscratch")
     if not SCRATCH_DIR.is_dir():
         die("createscratch did not create scratch/")
-    # The frozen baseline ref resolves (default-user-owned git); the SHA
+    # The frozen baseline ref resolves (agent-owned git); the SHA
     # itself is noise — capture it, assert the rc.
     code, _sha = shell.capture(
         "sudo",
@@ -633,7 +633,7 @@ def _media_upload_roundtrip() -> None:
 
 
 def _backup_roundtrip() -> None:
-    marker_backed_up = _capture_ribbeans(
+    marker_backed_up = _capture_app(
         "uv", "run", "--no-sync", "manage.py", "backupmarker", "set"
     ).strip()
     _shim(str(MAIN_DIR / "run"), "backupdb")
@@ -646,7 +646,7 @@ def _backup_roundtrip() -> None:
     if not labels:
         die("no backup sets listed by pgbackrest info")
     restore_set = labels[-1]
-    _as_ribbeans("uv", "run", "--no-sync", "manage.py", "backupmarker", "set")
+    _as_app("uv", "run", "--no-sync", "manage.py", "backupmarker", "set")
 
     # Both backup paths ran green.
     _assert_eq(
@@ -660,9 +660,7 @@ def _backup_roundtrip() -> None:
     # restarted app must serve the BACKED-UP marker (the diverged one
     # post-dates the set ⇒ the restore provably replaced live data).
     _shim(str(MAIN_DIR / "run"), "restoredb", restore_set)
-    latest = _capture_ribbeans(
-        "uv", "run", "--no-sync", "manage.py", "backupmarker", "latest"
-    ).strip()
+    latest = _capture_app("uv", "run", "--no-sync", "manage.py", "backupmarker", "latest").strip()
     _assert_eq(latest, marker_backed_up, "live server serves the backed-up marker")
 
     # The schedule is wired — timer enabled, next fire listed (is-enabled

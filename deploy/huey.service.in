@@ -3,9 +3,9 @@ Description=ribbeans huey consumer
 After=network.target postgresql.service redis-server.service
 
 [Service]
-# The less powerful ribbeans user (same as ribbeans_granian).
-User=ribbeans
-Group=ribbeans
+# The less powerful ribbeansapp user (same as ribbeans_granian).
+User=ribbeansapp
+Group=ribbeansapp
 WorkingDirectory=/srv/ribbeans/main
 
 # Worker count baked at build time from deploy/template.env.txt (HUEY_WORKERS).
