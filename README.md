@@ -882,34 +882,66 @@ inline in a request.
 
 ## Commands
 
-App/dev via the `run` script (test suites + agent on the dev machine; the
-web app itself runs only on the VM/container): `init`,
-`pi`, the first-run commands — `ribbeanssetup` (first superuser, Google
-login and a report of the commands that follow) and
-`ribbeanssuperuserloginlink` (a fresh login link) — `test`,
-`typecheck`, `lintfix`, `playwrighttest`, `screenshots`, `checkframework1`,
-`checkframework2`, `checkmarkdownd2`, `createscratch`, `checkscratch`,
-`deployscratch`, `cleanscratch`, `postdeploychecks`, `backupdb`,
-`restoredb <set>`,
-plus `djangomanage`/`python` passthroughs (e.g.
-`./run djangomanage makemigrations`, `./run python manage.py …`).
-User/management commands (via the passthrough):
-`createuser <first> <last> <email> [--superuser]`, `listusers [--page N] [--superusers]`,
-`makeloginlink <email>` (one-time login URL),
-`promotetosuperuser <email>`, `addoauth <provider> <client_id> <secret>`
-(one JSON line, with the redirect URI to register).
+App/dev via the `run` script: test suites + agent on the dev machine; the
+web app itself runs only on the VM/container.
+
+### `run` — setup and agent
+
+- `./run init`
+- `./run pi`
+- `./run ribbeanssetup` — a first-run command: first superuser, Google login and a report of the commands that follow
+- `./run ribbeanssuperuserloginlink` — a first-run command: a fresh login link
+
+### `run` — checks
+
+- `./run test`
+- `./run typecheck`
+- `./run lintfix`
+- `./run playwrighttest`
+- `./run screenshots`
+- `./run checkframework1`
+- `./run checkframework2`
+- `./run checkmarkdownd2`
+
+### `run` — scratch loop
+
+- `./run createscratch`
+- `./run checkscratch`
+- `./run deployscratch`
+- `./run cleanscratch`
+- `./run postdeploychecks`
+
+### `run` — backups
+
+- `./run backupdb`
+- `./run restoredb <set>`
+
+### `run` — passthroughs
+
+- `./run djangomanage <command…>` — e.g. `./run djangomanage makemigrations`
+- `./run python <args…>` — e.g. `./run python manage.py …`
+
+User/management commands, via the passthrough:
+
+- `./run djangomanage createuser <first> <last> <email> [--superuser]`
+- `./run djangomanage listusers [--page N] [--superusers]`
+- `./run djangomanage makeloginlink <email>` (one-time login URL)
+- `./run djangomanage promotetosuperuser <email>`
+- `./run djangomanage addoauth <provider> <client_id> <secret>` (one JSON line, with the redirect URI to register)
+
+### Test-VM lifecycle
 
 Test-VM lifecycle via `localvm` (root; every command names its instance —
 `volatile-test-machine` is checkframework2's disposable one, `ribbeans` the persistent local one):
-`./localvm provision-blank <inst> [--release …]` (launch-only, for the curl|bash install),
-`./localvm provision-full <inst> [--repo <url>] [--ref <tag|branch>]` (default:
-the local working tree; `--repo` runs the curl|bash for you — published),
-`./localvm delete <inst>`, `./localvm shell <inst>`,
-`./localvm backup <inst> <message…>` / `rewind <inst> <snap>`,
-`./localvm portforward <inst>`,
-`./localvm runasapp <inst> <cmd…>` (the sanctioned hop for commands
-that must run as the ribbeansapp user, e.g. the file-writing
-`./run djangomanage collectstatic`).
+
+- `./localvm provision-blank <instance> [--release …]` (launch-only, for the curl|bash install)
+- `./localvm provision-full <instance> [--repo <url>] [--ref <tag|branch>]` (default: the local working tree; `--repo` runs the curl|bash for you — published)
+- `./localvm delete <instance>`
+- `./localvm shell <instance>`
+- `./localvm backup <instance> <message…>`
+- `./localvm rewind <instance> <snap>`
+- `./localvm portforward <instance>`
+- `./localvm runasapp <instance> <cmd…>` (the sanctioned hop for commands that must run as the ribbeansapp user, e.g. the file-writing `./run djangomanage collectstatic`)
 
 
 ## Logging

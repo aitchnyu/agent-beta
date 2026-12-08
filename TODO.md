@@ -76,4 +76,4 @@ Plantuml
 uv and pnpm for cached builds across folders. Dont transfer artifacts from scratch to main.
 Telemetry on install
 Optimize images for download size
-Implement Hanko for login
+Hanko for login. Smaller Oauth library for each provider.

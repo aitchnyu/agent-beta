@@ -59,8 +59,8 @@ function lives depends on its role:
 - `localvm` (repo root) — the local test containers' interface: every
   command names its instance (`volatile-test-machine` = checkframework2's
   disposable one) —
-  the HOST driver (`./localvm provision-full <inst>|provision-blank|delete|shell|…`)
-  and `runasapp <inst> <cmd…>`, the run-as-app hop.
+  the HOST driver (`./localvm provision-full <instance>|provision-blank|delete|shell|…`)
+  and `runasapp <instance> <cmd…>`, the run-as-app hop.
 - `deploy/install.sh` — the production entry: curl|bash'd as root inside a
   fresh VM; checks the operator's flags, builds the payload from a
   published git ref, execs the provisioner, then starts the first run

@@ -163,7 +163,7 @@ provision() {
   # only path is a rebuild.
   if [ -e "$appdir" ]; then
     echo "REFUSING: $appdir exists — this provisioner is fresh-VM-only." >&2
-    echo "  Rebuild: ./localvm delete <inst> && ./localvm provision-full <inst>" >&2
+    echo "  Rebuild: ./localvm delete <instance> && ./localvm provision-full <instance>" >&2
     exit 1
   fi
   if [ ! -f /tmp/ribbeans-seed.tgz ]; then

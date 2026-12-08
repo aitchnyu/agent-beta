@@ -10,7 +10,7 @@
 # hyphens only (no underscores).
 #
 # ── Host: provision ────────────────────────────────────────────────────
-# ./localvm provision-full <inst> [--repo <url>] [--ref <tag|branch>] \
+# ./localvm provision-full <instance> [--repo <url>] [--ref <tag|branch>] \
 #     [--release N] [--no-forward]
 #   Default: seed from the LOCAL working tree — the git-tracked files
 #   (git ls-files) tarball + this repo's deploy/inside-vm.sh; uncommitted
@@ -26,7 +26,7 @@
 #   ONE exec, phase-banner'd; config is the tracked deploy/template.env.txt.
 #   The default forward: host https://localhost:8443 → container :443
 #   (Caddy's loopback origin, internal CA).
-# ./localvm provision-blank <inst> [--release N] [--no-forward]
+# ./localvm provision-blank <instance> [--release N] [--no-forward]
 #   Launch the empty container (debian, 2G memory cap); prints the
 #   installer line. Refuses an existing instance. The repo's .vmcache/
 #   is copied in first (see Caches), under a ribbeansapp user created for it.
@@ -36,28 +36,28 @@
 # caches, the Playwright browsers. provision-blank copies each into the
 # new machine at the path its tool already uses; provision-full fills
 # .vmcache/ back from the machine it just provisioned, so it keeps up.
-# ./localvm delete <inst>
+# ./localvm delete <instance>
 #   incus delete -f — destructive, no backup: the instance's .git and
 #   database are gone (tar/pg_dump via incus exec first).
 #
 # ── Host: access ───────────────────────────────────────────────────────
-# ./localvm shell <inst>            shell in the container as ribbeansagent
-# ./localvm portforward <inst>      point host :8443 at <inst>'s caddy —
+# ./localvm shell <instance>        shell in the container as ribbeansagent
+# ./localvm portforward <instance>  point host :8443 at <instance>'s caddy —
 #                                     the only forward, moved off any
 #                                     other instance first
-# ./localvm runasapp <inst> <cmd…> one command as the ribbeansapp user
+# ./localvm runasapp <instance> <cmd…> one command as the ribbeansapp user
 #
 # ── Host: machine state (snapshots = backups) ──────────────────────────
-# ./localvm backup <inst> <message…>
-#   Snapshot named <inst>-<yyyymmdd>-<HHMMSS>-<message> (spaces → '-').
-# ./localvm rewind <inst> <snapshot-name>
+# ./localvm backup <instance> <message…>
+#   Snapshot named <instance>-<yyyymmdd>-<HHMMSS>-<message> (spaces → '-').
+# ./localvm rewind <instance> <snapshot-name>
 #   In-place restore (incus snapshot restore).
 #
 # ── The app hop ───────────────────────────────────────────────────────
-# ./localvm runasapp <inst> <cmd…>
-#   One command as the ribbeansapp service user, in <inst>: env sourced, repo
-#   cwd — the admin commands in README § VM (e.g. the one-time login
-#   link: runasapp ribbeans ./run djangomanage makeloginlink <email>).
+# ./localvm runasapp <instance> <cmd…>
+#   One command as the ribbeansapp service user, in <instance>: env
+#   sourced, repo cwd — the admin commands in README § VM (e.g. the one-time
+#   login link: runasapp ribbeans ./run djangomanage makeloginlink <email>).
 
 set -euo pipefail
 
@@ -78,11 +78,11 @@ _cache_copies=(
 
 usage() {
   echo "Usage: $0 <command> <instance> [args…]" >&2
-  echo "  provision-full <inst> [--repo <url>] [--ref <ref>] [--release N] [--no-forward]" >&2
-  echo "  provision-blank <inst> [--release N] [--no-forward]" >&2
-  echo "  delete <inst> | shell <inst> | portforward <inst>" >&2
-  echo "  runasapp <inst> <command…>" >&2
-  echo "  backup <inst> <message…> | rewind <inst> <snapshot>" >&2
+  echo "  provision-full <instance> [--repo <url>] [--ref <ref>] [--release N] [--no-forward]" >&2
+  echo "  provision-blank <instance> [--release N] [--no-forward]" >&2
+  echo "  delete <instance> | shell <instance> | portforward <instance>" >&2
+  echo "  runasapp <instance> <command…>" >&2
+  echo "  backup <instance> <message…> | rewind <instance> <snapshot>" >&2
   [[ -n "${1:-}" ]] && echo "  $1" >&2
   exit 1
 }
