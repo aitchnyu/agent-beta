@@ -38,11 +38,14 @@ class UserEditE2eTestCase(BasePlaywrightTestCase):
 
     Verifies the edit form loads for a superuser, a field change is saved
     via POST, the page redirects to the profile, and the DB reflects the
-    edit (which also records a UserHistory entry).
+    edit (which also records a UserHistory entry). Also covers the users
+    list search, which lands on the same profile page.
 
     - test_edit_page_saves_first_name, change first name, submit, redirect, DB updated
     - test_edit_page_updates_description, type into the rich-text editor, submit, DB updated
     - test_edit_page_requires_superuser, anonymous viewer gets 404 on the edit form
+    - test_search_navigates_to_profile, type a username in the list search, click the
+      match, land on that user's profile
     """
 
     def setUp(self) -> None:
@@ -106,6 +109,31 @@ class UserEditE2eTestCase(BasePlaywrightTestCase):
         self.pop_expected_console_error(
             r"Failed to load resource: the server responded with a status of 404"
         )
+
+    def test_search_navigates_to_profile(self) -> None:
+        """Picking a username from the list search navigates to that profile.
+
+        - the typed query brings the matching username into the dropdown
+        - the click lands on the picked user's profile page
+        - the browser console stays error-free
+        """
+        page = self.page
+        page.goto(f"{self.live_server_url}/users/list")
+        page.wait_for_selector(".users-search-multiselect")
+
+        # Clicking the box opens it: closed, vue-multiselect collapses the
+        # search input to zero width, so it cannot be typed into yet.
+        page.get_by_role("combobox").click()
+        page.get_by_placeholder("Search by username...").fill("targ")
+
+        # The roster table below shows the same username, so the pick is
+        # scoped to the dropdown's own option role.
+        match = page.get_by_role("option").filter(has_text="target")
+        expect(match).to_be_visible()
+        match.click()
+
+        page.wait_for_url(f"**/users/id/{self.target.public_id}")
+        expect(page.locator(".user-details-page")).to_be_visible()
 
 
 class UserHistoryE2eTestCase(BasePlaywrightTestCase):

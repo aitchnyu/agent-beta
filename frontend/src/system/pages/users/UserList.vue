@@ -80,8 +80,8 @@ onMounted(() => {
           }}</span>
           <span class="users-search-option-title">{{ option.title }}</span>
         </template>
-        <template #singleLabel="{ value }">
-          <span>{{ value.username }}</span>
+        <template #singleLabel="{ option }">
+          <span>{{ option.username }}</span>
         </template>
         <template #noResult>
           <span>No users found.</span>
