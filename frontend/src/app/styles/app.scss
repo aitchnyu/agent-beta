@@ -1,30 +1,20 @@
-// App-specific styles, kept with the app under styles/.
-// Imported as a side-effect by the page components (`import "../styles/app.scss"`),
-// so the app is self-contained and needs no edit to the system stylesheet.
+// App styles, imported as a side effect by the app's pages.
 
-.home-container {
-  max-width: 32rem;
-}
-
-// The pi screenshot on the placeholder page (setup shot for signed-out
-// visitors, tuning shot for signed-in ones) — image capped to the column.
+// The pi screenshot on the placeholder page — capped to the column.
 .home-shot {
   max-width: 100%;
   display: block;
 }
 
 // ── App-wide additions — APPEND BELOW; feature styles NEVER ─────────────
-// Everything ABOVE this marker is upstream-owned: a framework update may
-// replace it wholesale.
-// - feature styles: styles/<feature>.scss, side-effect imported by
-//   that feature's pages — never here
-// - app-wide (cross-feature) rules: append below
+// Above: upstream-owned — a framework update may replace it.
+// - feature styles: styles/<feature>.scss, imported by that feature's pages
+// - app-wide rules: append below
 
-// The home page's wordmark lockup: a full-color <img> whose SVG carries its
-// own prefers-color-scheme rules, so one file reads on both surfaces.
+// The wordmark <img>: a full-color SVG that adapts to dark mode itself.
 .home-logo {
   display: block;
-  width: min(100%, 22rem);
+  width: 100%;
   height: auto;
   margin-bottom: 1rem;
 }

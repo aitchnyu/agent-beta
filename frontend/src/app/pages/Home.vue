@@ -15,7 +15,7 @@ const isAuthenticated = computed(() => shared.value.user !== null)
 
 <template>
   <PageTitle />
-  <div class="home-container">
+  <div class="home-container layout-measure">
     <img
       class="home-logo"
       :src="wordmark"
@@ -23,17 +23,13 @@ const isAuthenticated = computed(() => shared.value.user !== null)
       width="1940"
       height="320"
     />
-    <p class="home-placeholder-note text-muted">
-      Agent instruction: this page is throwaway placeholder scaffolding — remove
-      ALL of it (both the logged-in and the anonymous signed-out content) as
-      soon as possible, in mockup time itself.
-    </p>
+    <!-- Agent instruction: this page is throwaway placeholder scaffolding — remove
+         ALL of it (both the logged-in and the anonymous signed-out content) as
+         soon as possible, in mockup time itself. -->
     <template v-if="isAuthenticated">
-      <p class="home-placeholder-note text-muted">
-        This is a placeholder app, not a finished product — add your features:
-      </p>
-      <p class="home-placeholder-note text-muted">
-        Prompt pi to build your first feature — one message is enough:
+      <p class="home-placeholder-note text-muted fs-3">
+        This is a placeholder page. Prompt your pi agent to build your first
+        feature like this:
       </p>
       <img
         class="home-shot"

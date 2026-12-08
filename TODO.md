@@ -1,15 +1,24 @@
-Jetbrains keymap
-Kilo agent
-Git view, blame, see old commits
+Check session logs and see what all commands needed prompts. We should minimise approval prompts.
+Allow to delete files in repo.
+Consider mounting files in incus vm, editing them and building frontend or restarting django app to get a very fast feedback loop. Try to avoid linters till stuff is working. Then running full lint suite when its ready and moving the updates to host repo. Before running a command on host, try to run it in vm. This will reduce number of approvals user has to do.
+Check the session and see how it could have been faster.
+
+Full width content and bigger logo, upload image and see
+
+openai compat provider should specify thinking strength
+
+Selecting username in dropdown type error. Test.
+
+why root is allowed this command?
+root@ribbeans:~# ribbeanssuperuserloginlink
+No superuser exists. Create one by hand, then run this again:
+  cd /srv/ribbeans/main && ./run djangomanage createuser <first> <last> <email> --superuser
 
 does script create debian user? Yes, and its a nonstandard user
 create ribbeansagent (can sudo) and ribbeansapp
 we should `su ribbeansagent` and see the banner
 Report disk space and system health
 Show banner
-
-Notification link is stupid. Kind should be after content
-Limit width of page, center it.
 
 Maybe stupid idea:
 add ssh key for debian while provisioning
